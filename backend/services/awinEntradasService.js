@@ -143,7 +143,10 @@ const mapAwinRowToEvent = (row) => {
     row["Tickets:event_location_address"] ||
     row["Tickets:venue_address"] ||
     "";
-  const category = categoryFromText(title, genre, venue, row.description);
+  const category = categoryFromText({
+    title, description: row.description, genre,
+    categories: [row.merchant_category, row.category_name],
+  });
   const latitude = toNumberOrNull(row["Tickets:latitude"]);
   const longitude = toNumberOrNull(row["Tickets:longitude"]);
   const minPrice = row["Tickets:min_price"] || row.search_price || row.store_price || "";
@@ -250,4 +253,4 @@ function warmAwinEntradasCache() {
   });
 }
 
-export { fetchAwinEntradasEvents, warmAwinEntradasCache };
+export { fetchAwinEntradasEvents, warmAwinEntradasCache, mapAwinRowToEvent };

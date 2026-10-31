@@ -86,7 +86,7 @@ const formatEuskadiEvent = (item) => {
   if (!isBasqueEvent(item, city)) return null;
 
   const venue = item.establishmentEs || item.establishmentEu || item.placeEs || item.placeEu || "";
-  const category = categoryFromText(title, item.typeEs, item.typeEu, description);
+  const category = categoryFromText({ title, description, categories: [item.typeEs, item.typeEu] });
   const timeStart = parseTime(item.openingHoursEs || item.openingHoursEu || item.startTime);
   const coords = coordsForCity(city);
   const url = firstUrl(item.purchaseUrlEs, item.purchaseUrlEu, item.sourceUrlEs, item.sourceUrlEu, item.url);

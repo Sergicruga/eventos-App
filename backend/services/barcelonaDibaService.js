@@ -165,14 +165,11 @@ const formatDibaEvent = (item) => {
     coordinates.latitude != null && coordinates.longitude != null
       ? coordinates
       : municipalityCoordinates(municipality);
-  const category = categoryFromText(
-    title,
-    description,
-    fieldValue(item, "categoria"),
-    fieldValue(item, "tags"),
-    fieldValue(item, "rel_temes"),
-    fieldValue(item, "tipus"),
-  );
+  const category = categoryFromText({
+    title, description,
+    categories: [fieldValue(item, "tipus"), fieldValue(item, "categoria"),
+      fieldValue(item, "tags"), fieldValue(item, "rel_temes")],
+  });
   const image = absoluteUrl(fieldValue(item, "imatge", "image"));
   const url = absoluteUrl(fieldValue(item, "acte_url", "url_general", "url", "documentacio"));
   const timeStart = parseTime(

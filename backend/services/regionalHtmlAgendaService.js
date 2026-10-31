@@ -130,7 +130,7 @@ const parseClmEvents = (html, baseUrl) => {
       const image = pickAttr(row, /(?:data-src|src)="([^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"/i, baseUrl);
       const url = pickAttr(row, /class="article__link"\s+href="([^"]+)"/i, baseUrl);
       const coords = coordsForCity(city);
-      const category = categoryFromText(title, venue, city);
+      const category = categoryFromText({ title });
 
       return {
         id: `clm_${id}`,
@@ -176,7 +176,7 @@ const parsePamplonaEvents = (html, baseUrl) => {
       const venue = pick(row, /field--name-field-event-info[\s\S]*?field--item">([\s\S]*?)<\/div>/i);
       const image = pickAttr(row, /(?:data-src|src)="([^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"/i, baseUrl);
       const url = absoluteUrl(baseUrl, href);
-      const category = categoryFromText(title, venue);
+      const category = categoryFromText({ title });
 
       return {
         id: `pamplona_${id.replace(/[^a-z0-9_-]+/gi, "_")}`,
@@ -224,7 +224,7 @@ const parseRiojaEvents = (html, baseUrl) => {
         Object.keys(cityCoords).find((name) => normalize(venue).includes(name)) || "Logroño";
       const coords = coordsForCity(city);
       const image = pickAttr(card, /background:\s*url\('([^']+)'\)/i, baseUrl);
-      const category = categoryFromText(title, venue, dateText);
+      const category = categoryFromText({ title });
       const url = absoluteUrl(baseUrl, href);
 
       return {

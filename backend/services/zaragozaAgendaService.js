@@ -57,7 +57,7 @@ const formatZaragozaEvent = (item) => {
   const venue = subEvent?.location?.title || item.location?.title || "";
   const city = subEvent?.location?.addressLocality || "Zaragoza";
   const timeStart = parseTime(subEvent);
-  const category = categoryFromText(title, description, item.category, item.tipo);
+  const category = categoryFromText({ title, description, categories: [item.tipo, item.category] });
   const url =
     item.url ||
     item.sameAs ||

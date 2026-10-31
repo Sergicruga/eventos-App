@@ -89,7 +89,7 @@ const formatValencianaIvcEvent = (item) => {
   const venue = stripHtml(item.lugar_evento || item.venue || "");
   const address = stripHtml(item.direccion || item.address || "");
   const url = item.web ? String(item.web).trim() : null;
-  const category = categoryFromText(title, item.tipo_evento);
+  const category = categoryFromText({ title, categories: item.tipo_evento });
   const externalKey = [
     title,
     startDate,

@@ -125,7 +125,7 @@ const formatMurciaAyuntamientoEvent = (item) => {
   const city = cityFromText(firstParagraphText(item.description), title, description);
   const coordinates = MUNICIPALITY_COORDS[normalizeText(city)] || MUNICIPALITY_COORDS.murcia;
   const url = absoluteUrl(item.link);
-  const category = categoryFromText(title, description);
+  const category = categoryFromText({ title, description });
   const externalId =
     url?.match(/event_detail\/(\d+)\.html/i)?.[1] ||
     normalizeText(`${title}-${date}`).replace(/[^a-z0-9]+/g, "-").slice(0, 120);

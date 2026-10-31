@@ -155,14 +155,10 @@ const formatAndaluciaJuntaEvent = (item) => {
     { latitude: null, longitude: null };
   const latitude = coordinates.latitude ?? fallbackCoords.latitude;
   const longitude = coordinates.longitude ?? fallbackCoords.longitude;
-  const category = categoryFromText(
-    title,
-    description,
-    item.cost,
-    item.matter,
-    item.organisms?.map((entry) => entry.organisms).join(" "),
-    item.themes?.map((entry) => entry.themes).join(" "),
-  );
+  const category = categoryFromText({
+    title, description,
+    categories: [item.matter, item.themes?.map((entry) => entry.themes)],
+  });
   const url = item.more_info || null;
 
   return {

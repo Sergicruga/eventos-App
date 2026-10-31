@@ -117,9 +117,8 @@ const formatMadridEvent = (item) => {
 
   const description = stripHtml(item.description || item.descripcion || "");
   const categoryRaw = asArray(item["event-category"] || item.category || item.categories)
-    .map((value) => (typeof value === "string" ? value : value?.title || value?.name || ""))
-    .join(" ");
-  const category = categoryFromText(title, description, categoryRaw);
+    .map((value) => (typeof value === "string" ? value : value?.title || value?.name || ""));
+  const category = categoryFromText({ title, description, categories: categoryRaw });
   const timeStart = parseTime(item.time || item.hora || item["time-start"]);
   const externalId = String(item.uid || item.id || item["@id"] || title).replace(/\s+/g, "_");
   const coordinates = pickCoordinates(item);

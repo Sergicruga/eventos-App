@@ -110,13 +110,9 @@ const formatCatalunyaAgendaEvent = (item) => {
   const image = firstImageUrl(item);
   const url = absoluteUrl(item.linkbotoentrades || item.url || item.enlla_os);
   const timeStart = parseTime(item.horari || item.data_inici);
-  const category = categoryFromText(
-    title,
-    description,
-    item.tags_mbits,
-    item.tags_categor_es,
-    item.modalitat,
-  );
+  const category = categoryFromText({
+    title, description, categories: [item.modalitat, item.tags_categor_es, item.tags_mbits],
+  });
 
   return {
     id: `gencat_${id}`,

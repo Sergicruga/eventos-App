@@ -15,14 +15,17 @@ function getApiKey() {
   return process.env.TICKETMASTER_API_KEY;
 }
 
-const categoryFromClassification = (classifications = []) => {
+const categoryFromClassification = (classifications = [], title = '') => {
   const primary =
     classifications.find((item) => item?.primary) || classifications[0] || {};
 
   const segment = String(primary.segment?.name || "").toLowerCase();
   const genre = String(primary.genre?.name || primary.subGenre?.name || "").toLowerCase();
   const type = String(primary.type?.name || "").toLowerCase();
-  return categoryFromText(segment, genre, type);
+  return categoryFromText({
+    title, segment, genre, subgenre: primary.subGenre?.name,
+    categories: [type, primary.subType?.name],
+  });
 };
 
 /**
@@ -133,7 +136,7 @@ function formatTicketmasterEvents(events) {
       classifications[0]?.genre?.name ||
       classifications[0]?.segment?.name ||
       "Evento";
-    const category = categoryFromClassification(classifications);
+    const category = categoryFromClassification(classifications, event.name);
 
     const eventUrl = event.url || null;
 

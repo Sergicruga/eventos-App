@@ -101,7 +101,9 @@ const parseStructuredEvent = (jsonLd, sourceUrl, requestedCity) => {
   const externalId = eventIdFromUrl(sourceUrl);
   const title = event?.name || product?.name;
   if (!externalId || !title) return null;
-  const normalizedCategory = categoryFromText(title, event?.description, product?.description, category);
+  const normalizedCategory = categoryFromText({
+    title, description: event?.description || product?.description, categories: category,
+  });
 
   const images = asArray(event?.image || product?.image);
   const image = typeof images[0] === "string" ? images[0] : images[0]?.url;

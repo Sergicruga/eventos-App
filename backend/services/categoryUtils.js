@@ -1,261 +1,207 @@
-const CATEGORY = {
-  musica: { slug: "musica", name: "Música" },
-  deportes: { slug: "deportes", name: "Deportes" },
-  arte: { slug: "arte", name: "Arte" },
-  tecnologia: { slug: "tecnologia", name: "Tecnología" },
-  educacion: { slug: "educacion", name: "Educación" },
-  gastronomia: { slug: "gastronomia", name: "Gastronomía" },
-  cine: { slug: "cine", name: "Cine" },
-  otro: { slug: "otro", name: "Otro" },
+// Classification happens on import, not independently in each app installation.
+// Never use a venue, address, price or audience as an event's subject.
+const CATEGORY_NAMES = {
+  musica: 'Música', deportes: 'Deportes', arte: 'Arte', tecnologia: 'Tecnología',
+  educacion: 'Educación', gastronomia: 'Gastronomía', cine: 'Cine', otro: 'Otro',
 };
-
-const SUBCATEGORY = {
-  conciertos: { slug: "conciertos", name: "Conciertos" },
-  festivales: { slug: "festivales", name: "Festivales" },
-  djElectronica: { slug: "dj-electronica", name: "DJ / electrónica" },
-  flamenco: { slug: "flamenco", name: "Flamenco" },
-  jazzBlues: { slug: "jazz-blues", name: "Jazz / blues" },
-  clasicaOpera: { slug: "clasica-opera", name: "Clásica / ópera" },
-  musicaOtros: { slug: "musica-otros", name: "Otros música" },
-  futbol: { slug: "futbol", name: "Fútbol" },
-  running: { slug: "running", name: "Running / carreras" },
-  fitnessYoga: { slug: "fitness-yoga", name: "Fitness / yoga" },
-  senderismo: { slug: "senderismo", name: "Senderismo" },
-  motor: { slug: "motor", name: "Motor" },
-  baloncesto: { slug: "baloncesto", name: "Baloncesto" },
-  deportesOtros: { slug: "deportes-otros", name: "Otros deportes" },
-  teatro: { slug: "teatro", name: "Teatro" },
-  exposiciones: { slug: "exposiciones", name: "Exposiciones" },
-  danza: { slug: "danza", name: "Danza" },
-  circo: { slug: "circo", name: "Circo" },
-  comediaMonologos: { slug: "comedia-monologos", name: "Comedia / monólogos" },
-  museosVisitas: { slug: "museos-visitas", name: "Museos / visitas" },
-  arteOtros: { slug: "arte-otros", name: "Otros arte" },
-  gaming: { slug: "gaming", name: "Gaming" },
-  startups: { slug: "startups", name: "Startups" },
-  iaSoftware: { slug: "ia-software", name: "IA / software" },
-  robotica: { slug: "robotica", name: "Robótica" },
-  tecnologiaOtros: { slug: "tecnologia-otros", name: "Otros tecnología" },
-  talleres: { slug: "talleres", name: "Talleres" },
-  charlas: { slug: "charlas", name: "Charlas" },
-  cursos: { slug: "cursos", name: "Cursos" },
-  infantilFamiliar: { slug: "infantil-familiar", name: "Infantil / familiar" },
-  educacionOtros: { slug: "educacion-otros", name: "Otros educación" },
-  feriasGastronomicas: { slug: "ferias-gastronomicas", name: "Ferias gastronómicas" },
-  catas: { slug: "catas", name: "Catas" },
-  mercados: { slug: "mercados", name: "Mercados" },
-  talleresCocina: { slug: "talleres-cocina", name: "Talleres de cocina" },
-  gastronomiaOtros: { slug: "gastronomia-otros", name: "Otros gastronomía" },
-  peliculas: { slug: "peliculas", name: "Películas" },
-  documentales: { slug: "documentales", name: "Documentales" },
-  ciclosProyecciones: { slug: "ciclos-proyecciones", name: "Ciclos / proyecciones" },
-  cineOtros: { slug: "cine-otros", name: "Otros cine" },
-  fiestasPopulares: { slug: "fiestas-populares", name: "Fiestas populares" },
-  ferias: { slug: "ferias", name: "Ferias" },
-  mercadillos: { slug: "mercadillos", name: "Mercadillos" },
-  familia: { slug: "familia", name: "Familia" },
-  otros: { slug: "otros", name: "Otros" },
+const SUBCATEGORY_NAMES = {
+  conciertos: 'Conciertos', festivales: 'Festivales', 'dj-electronica': 'DJ / electrónica',
+  flamenco: 'Flamenco', 'jazz-blues': 'Jazz / blues', 'clasica-opera': 'Clásica / ópera',
+  futbol: 'Fútbol', running: 'Running / carreras', 'fitness-yoga': 'Fitness / yoga',
+  senderismo: 'Senderismo', motor: 'Motor', baloncesto: 'Baloncesto', 'deportes-otros': 'Otros deportes',
+  teatro: 'Teatro', exposiciones: 'Exposiciones', danza: 'Danza', circo: 'Circo',
+  'comedia-monologos': 'Comedia / monólogos', 'museos-visitas': 'Museos / visitas', 'arte-otros': 'Otros arte',
+  gaming: 'Gaming', startups: 'Startups', 'ia-software': 'IA / software', robotica: 'Robótica',
+  'tecnologia-otros': 'Otros tecnología', talleres: 'Talleres', charlas: 'Charlas', cursos: 'Cursos',
+  'educacion-otros': 'Otros educación', 'ferias-gastronomicas': 'Ferias gastronómicas', catas: 'Catas',
+  mercados: 'Mercados', 'talleres-cocina': 'Talleres de cocina', 'gastronomia-otros': 'Otros gastronomía',
+  peliculas: 'Películas', documentales: 'Documentales', 'ciclos-proyecciones': 'Ciclos / proyecciones',
+  'cine-otros': 'Otros cine', 'fiestas-populares': 'Fiestas populares', ferias: 'Ferias',
+  mercadillos: 'Mercadillos', familia: 'Familia', otros: 'Otros',
 };
+const normalize = (value = '') => String(value).replace(/<[^>]*>/g, ' ')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/&(?:amp|nbsp);/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 
-const normalizeText = (value = "") =>
-  String(value)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
+const result = (slug, subcategory, method) => ({
+  slug, name: CATEGORY_NAMES[slug], subcategory_slug: subcategory,
+  subcategory_name: SUBCATEGORY_NAMES[subcategory], classification_method: method,
+});
 
-const has = (text, pattern) => pattern.test(text);
+// Exact provider labels: a person's name such as "El Mago Pop" is not a genre.
+// Specific genres are inspected before broad segments such as Arts & Theatre.
+const LABELS = new Map();
+function labels(category, subcategory, aliases) {
+  for (const alias of aliases.split('|')) LABELS.set(normalize(alias), [category, subcategory]);
+}
+labels('musica', 'conciertos', 'Pop & Rock|Rock|Pop|Metal|Heavy Metal|Alternative|Alternativa|Indie|Hip-hop & Funk|Hip Hop|Rap|R&B|Reggaeton|Latino|World|World Music|Country|Otros conciertos|Other concerts|Concert|Concierto|Conciertos|Concerts|Concerts de música');
+labels('musica', 'festivales', 'Festivales de música|Festival de música|Music festivals');
+labels('musica', 'dj-electronica', 'Electrónica|Electronic|Dance/Electronic|Dance & Electronic|Techno|House|DJ');
+labels('musica', 'flamenco', 'Música flamenca|Flamenco');
+labels('musica', 'jazz-blues', 'Jazz & Blues|Jazz|Blues|Soul|Swing');
+labels('musica', 'clasica-opera', 'Música clásica|Classical|Classical Music|Ópera|Opera|Zarzuela');
+labels('arte', 'teatro', 'Musicales|Musical|Musical infantil|Musicals|Musical theatre|Musical theater|Drama|Obras de teatro|Otras obras|Teatro infantil|Children\'s Theatre');
+labels('arte', 'comedia-monologos', 'Comedy|Comedia|Monólogo|Monólogos|Monòlegs|Humor|Stand Up|Stand-up comedy');
+labels('arte', 'danza', 'Ballet|Danza|Dansa|Dance|Baile flamenco');
+labels('arte', 'circo', 'Circo|Circ|Circus');
+labels('arte', 'exposiciones', 'Exposiciones|Exposició|Exposicions|Exposición|Exhibition|Exhibitions');
+labels('arte', 'museos-visitas', 'Museos|Museus|Museums|Visitas guiadas|Visites guiades|Guided tours|Rutes i visites');
+labels('arte', 'arte-otros', 'Magia|Magic|Cabaret|Otros shows|Other shows');
+labels('deportes', 'futbol', 'Fútbol|Football|Soccer');
+labels('deportes', 'baloncesto', 'Baloncesto|Basketball|Basket|Bàsquet');
+labels('deportes', 'running', 'Running|Carreras|Maratón|Trail|Triatlón|Triathlon');
+labels('deportes', 'fitness-yoga', 'Yoga|Fitness|Pilates');
+labels('deportes', 'senderismo', 'Senderismo|Senderisme|Hiking|Trekking');
+labels('deportes', 'motor', 'Motor|Motorsports|Motociclismo|Automovilismo');
+labels('deportes', 'deportes-otros', 'Wrestling|Lucha libre|Boxing|Boxeo|Tennis|Tenis & Padel|Natación|Swimming|Cycling|Ciclismo|Otros deportes|Tour Estadios');
+labels('cine', 'documentales', 'Documental|Documentales|Documentary');
+labels('cine', 'peliculas', 'Películas|Pel·lícules|Film|Films|Movies');
+labels('cine', 'ciclos-proyecciones', 'Proyecciones|Projeccions|Ciclos de cine|Film screenings');
+labels('gastronomia', 'catas', 'Catas|Tast|Tastos|Degustaciones');
+labels('gastronomia', 'ferias-gastronomicas', 'Ferias gastronómicas|Fires gastronòmiques');
+labels('gastronomia', 'talleres-cocina', 'Talleres de cocina|Tallers de cuina');
+labels('tecnologia', 'gaming', 'Gaming|Videojuegos|Videojocs|E-sports');
+labels('tecnologia', 'robotica', 'Robótica|Robotics');
+labels('tecnologia', 'ia-software', 'Software|Inteligencia artificial|Artificial intelligence|Programación');
+labels('tecnologia', 'startups', 'Startups|Hackathon|Networking empresarial');
+labels('educacion', 'talleres', 'Talleres|Tallers|Workshops');
+labels('educacion', 'charlas', 'Charlas|Xerrades|Conferencias|Conferències|Col·loquis|Llibres i lletres');
+labels('educacion', 'cursos', 'Cursos|Cursos de formación|Courses');
+labels('otro', 'fiestas-populares', 'Fiestas populares|Festes populars');
 
-const MUSIC_RE =
-  /\b(musica|musicales|concierto|concert|recital|gira|tour|dj|jazz|rock|pop|rap|hip hop|reggaeton|flamenco|opera|orquesta|banda|cantante|cantautor|coral|sinfonic|sinfonic|tributo|acustic|acustico|electronic|electronica)\b/;
+const BROAD_LABELS = new Map([
+  ['musica', ['musica', 'conciertos']], ['music', ['musica', 'conciertos']],
+  ['conciertos y festivales', ['musica', 'conciertos']],
+  ['musika', ['musica', 'conciertos']], ['deportes', ['deportes', 'deportes-otros']],
+  ['sports', ['deportes', 'deportes-otros']], ['esports', ['deportes', 'deportes-otros']],
+  ['arte', ['arte', 'arte-otros']], ['arts theatre', ['arte', 'arte-otros']],
+  ['teatro', ['arte', 'teatro']], ['teatre', ['arte', 'teatro']],
+  ['theatre', ['arte', 'teatro']], ['theater', ['arte', 'teatro']],
+  ['artes escenicas', ['arte', 'arte-otros']], ['tecnologia', ['tecnologia', 'tecnologia-otros']],
+  ['arts visuals', ['arte', 'arte-otros']], ['divulgacio', ['educacion', 'educacion-otros']],
+  ['technology', ['tecnologia', 'tecnologia-otros']], ['educacion', ['educacion', 'educacion-otros']],
+  ['education', ['educacion', 'educacion-otros']], ['gastronomia', ['gastronomia', 'gastronomia-otros']],
+  ['cine', ['cine', 'peliculas']], ['cinema', ['cine', 'peliculas']],
+  ['cine y actividades audiovisuales', ['cine', 'peliculas']],
+  ['film', ['cine', 'peliculas']], ['familia', ['otro', 'familia']],
+  ['family', ['otro', 'familia']], ['infantil y familiar', ['otro', 'familia']],
+  ['infantil', ['otro', 'familia']],
+]);
 
-const ARTS_RE =
-  /\b(exposicion|exposicio|exhibition|museo|museu|galeria|arte|art|pintura|escultura|fotografia|teatro|teatre|theatre|theater|danza|dansa|dance|comedia|circ|circo|literatura|poesia|patrimoni|patrimonio|cultura|cultural|visita guiada|espectaculo|espectacle|performance|magia|monologo|zarzuela|cabaret)\b/;
-
-const SPORTS_RE =
-  /\b(deporte|deportivo|esport|carrera|cursa|running|futbol|football|soccer|basket|basquet|baloncesto|tenis|tennis|yoga|senderismo|sendero|motor|caballo|padel|natacion)\b/;
-
-const CINEMA_RE =
-  /\b(cine|cinema|pelicula|pelicula|film|movie|documental|audiovisual|proyeccion|projeccio)\b/;
-
-const EDUCATION_RE =
-  /\b(taller|curso|curs|charla|xerrada|conferencia|formacion|formacio|educa|jornada|seminario|biblioteca|lectura|infantil|familia)\b/;
-
-const FOOD_RE =
-  /\b(gastronom\w*|restaurante|restaurant|comida|menjar|food|vino|vi\b|bodega|tapa|tapas|cata|tast|degustacion|degustacio|maridaje|cuina|cocina|showcooking|chef|queso|formatge|cerveza|cervesa|vermut|vermouth)\b/;
-
-const FOOD_MARKET_RE =
-  /\b(mercado|mercat|market|fira|feria)\b.*\b(gastronom\w*|aliment|comida|menjar|food|vino|vi\b|tapa|cata|tast|degustacion|degustacio|cuina|cocina|producto local|producte local)\b|\b(gastronom\w*|aliment|comida|menjar|food|vino|vi\b|tapa|cata|tast|degustacion|degustacio|cuina|cocina|producto local|producte local)\b.*\b(mercado|mercat|market|fira|feria)\b/;
-
-const STRONG_FOOD_RE =
-  /\b(gastronom\w*|restaurante|restaurant|comida|menjar|food|vino|vi\b|bodega|tapa|tapas|cata|tast|degustacion|degustacio|maridaje|cuina|cocina|showcooking|chef|queso|formatge|cerveza|cervesa|vermut|vermouth)\b/;
-
-const TECH_RE =
-  /\b(tecnologia|technology|digital|robot|inteligencia artificial|software|startup|videojuego|gaming)\b/;
-
-const EDUCATION_TITLE_RE =
-  /\b(taller|workshop|curso|curs|charla|xerrada|conferencia|formacion|formacio|seminario|biblioteca|lectura|club de lectura|presentacion|presentacio|jornada|masterclass)\b/;
-
-const TITLE_MUSIC_RE =
-  /\b(musica|concierto|concert|recital|gira|tour|dj|jazz|rock|pop|rap|hip hop|reggaeton|flamenco|opera|orquesta|orquestra|banda|cantante|cantautor|tributo|tribut|acustic|acustico|zarzuela|primavera sound|cruilla|sonar)\b/;
-
-const TITLE_ART_RE =
-  /\b(exposicion|exposicio|exhibition|museo|museu|galeria|arte|pintura|escultura|fotografia|teatro|teatre|danza|dansa|ballet|giselle|circo|circ|comedia|monologo|performance|visita guiada|visita|portes obertes|puertas abiertas|patrimoni|patrimonio|espectaculo|espectacle|magia|clown|titelles|titeres|poesia|literatura)\b/;
-
-const TITLE_SPORTS_RE =
-  /\b(carrera|cursa|running|maraton|trail|ironman|ultra|triathlon|triatlo|triatlon|futbol|basket|basquet|baloncesto|tenis|padel|yoga|pilates|fitness|senderismo|senderisme|caminada|bicicleta|bici|ciclismo|ciclisme|mtb|moto|motor)\b/;
-
-const TITLE_CINEMA_RE =
-  /\b(cine|cinema|pelicula|pelicula|film|films|documental|documentals|proyeccion|projeccio|projeccions|curtmetratge|cortometraje|festival cinema|filmets)\b/;
-
-const TITLE_TECH_RE =
-  /\b(tecnologia|technology|digital|robot|inteligencia artificial|software|startup|videojuego|gaming|hackathon)\b/;
-
-const TITLE_FOOD_RE =
-  /\b(gastronom\w*|restaurant|restaurante|cata|tast|degustacion|degustacio|vino|vi\b|tapa|tapas|cuina|cocina|showcooking|chef|vermut|vermouth|mercat gastronom\w*|mercado gastronom\w*|fira gastronom\w*|feria gastronom\w*)\b/;
-
-const matchSubcategory = (categorySlug, text) => {
-  if (categorySlug === "musica") {
-    if (/\b(festival|festivales|fest|primavera sound|cruilla|sonar|sónar)\b/.test(text)) return SUBCATEGORY.festivales;
-    if (/\b(dj|electronic|electronica|electrónica|techno|house|dance)\b/.test(text)) return SUBCATEGORY.djElectronica;
-    if (/\b(flamenco|sevillanas|rumba)\b/.test(text)) return SUBCATEGORY.flamenco;
-    if (/\b(jazz|blues|swing|soul)\b/.test(text)) return SUBCATEGORY.jazzBlues;
-    if (/\b(clasica|clásica|opera|ópera|orquesta|sinfonic|sinfónic|sinfonica|sinfónica|zarzuela)\b/.test(text)) return SUBCATEGORY.clasicaOpera;
-    if (/\b(concierto|concert|recital|gira|tour|banda|cantante|cantautor|tributo|acustic|acústic)\b/.test(text)) return SUBCATEGORY.conciertos;
-    return SUBCATEGORY.conciertos;
-  }
-
-  if (categorySlug === "deportes") {
-    if (/\b(futbol|fútbol|football|soccer)\b/.test(text)) return SUBCATEGORY.futbol;
-    if (/\b(running|carrera|carreras|cursa|maraton|maratón|trail|ironman|ultra|triathlon|triatlo|triatlon|caminada)\b/.test(text)) return SUBCATEGORY.running;
-    if (/\b(yoga|fitness|pilates|gimnasio|zumba)\b/.test(text)) return SUBCATEGORY.fitnessYoga;
-    if (/\b(senderismo|sendero|trekking|montaña|montana|ruta)\b/.test(text)) return SUBCATEGORY.senderismo;
-    if (/\b(motor|moto|motocicl|kart|rally|formula|fórmula)\b/.test(text)) return SUBCATEGORY.motor;
-    if (/\b(basket|basquet|bàsquet|baloncesto)\b/.test(text)) return SUBCATEGORY.baloncesto;
-    return SUBCATEGORY.deportesOtros;
-  }
-
-  if (categorySlug === "arte") {
-    if (/\b(circo|circ|clown|malabares|acrobacia)\b/.test(text)) return SUBCATEGORY.circo;
-    if (/\b(teatro|teatre|theatre|theater|escenicas|escénicas)\b/.test(text)) return SUBCATEGORY.teatro;
-    if (/\b(exposicion|exposición|exposicio|exhibition|galeria|galería|pintura|escultura|fotografia|fotografía)\b/.test(text)) return SUBCATEGORY.exposiciones;
-    if (/\b(danza|dansa|dance|ballet)\b/.test(text)) return SUBCATEGORY.danza;
-    if (/\b(comedia|monologo|monólogo|humor|stand up)\b/.test(text)) return SUBCATEGORY.comediaMonologos;
-    if (/\b(museo|museu|visita guiada|patrimonio|patrimoni|archivo)\b/.test(text)) return SUBCATEGORY.museosVisitas;
-    return SUBCATEGORY.arteOtros;
-  }
-
-  if (categorySlug === "tecnologia") {
-    if (/\b(gaming|videojuego|esports|e-sports)\b/.test(text)) return SUBCATEGORY.gaming;
-    if (/\b(startup|emprend|empresa|networking)\b/.test(text)) return SUBCATEGORY.startups;
-    if (/\b(ia|inteligencia artificial|software|programacion|programación|digital)\b/.test(text)) return SUBCATEGORY.iaSoftware;
-    if (/\b(robot|robotica|robótica)\b/.test(text)) return SUBCATEGORY.robotica;
-    return SUBCATEGORY.tecnologiaOtros;
-  }
-
-  if (categorySlug === "educacion") {
-    if (/\b(taller|workshop)\b/.test(text)) return SUBCATEGORY.talleres;
-    if (/\b(charla|xerrada|conferencia|coloquio)\b/.test(text)) return SUBCATEGORY.charlas;
-    if (/\b(curso|curs|formacion|formación|seminario)\b/.test(text)) return SUBCATEGORY.cursos;
-    if (/\b(infantil|familia|familiar|niños|ninos|kids)\b/.test(text)) return SUBCATEGORY.infantilFamiliar;
-    return SUBCATEGORY.educacionOtros;
-  }
-
-  if (categorySlug === "gastronomia") {
-    if (/\b(feria gastronom\w*|fira gastronom\w*|festival gastronom\w*)\b/.test(text)) return SUBCATEGORY.feriasGastronomicas;
-    if (/\b(cata|vino|vi\b|degustacion|degustación)\b/.test(text)) return SUBCATEGORY.catas;
-    if (/\b(mercado|mercat|market)\b/.test(text)) return SUBCATEGORY.mercados;
-    if (/\b(taller.*cocina|cocina|cuina|showcooking)\b/.test(text)) return SUBCATEGORY.talleresCocina;
-    return SUBCATEGORY.gastronomiaOtros;
-  }
-
-  if (categorySlug === "cine") {
-    if (/\b(documental|documentary)\b/.test(text)) return SUBCATEGORY.documentales;
-    if (/\b(ciclo|proyeccion|proyección|projeccio|filmoteca)\b/.test(text)) return SUBCATEGORY.ciclosProyecciones;
-    if (/\b(pelicula|película|film|movie|cine|cinema)\b/.test(text)) return SUBCATEGORY.peliculas;
-    return SUBCATEGORY.cineOtros;
-  }
-
-  if (/\b(fiesta|festes|festa|fiestas populares|verbena|romeria|romería)\b/.test(text)) return SUBCATEGORY.fiestasPopulares;
-  if (/\b(feria|fira|salon|salón)\b/.test(text)) return SUBCATEGORY.ferias;
-  if (/\b(mercadillo|rastro|market|mercado)\b/.test(text)) return SUBCATEGORY.mercadillos;
-  if (/\b(familia|familiar|infantil|niños|ninos|kids)\b/.test(text)) return SUBCATEGORY.familia;
-  return SUBCATEGORY.otros;
-};
-
-function categoryFromText(...parts) {
-  const text = normalizeText(parts.filter(Boolean).join(" "));
-  const title = normalizeText(parts[0] || "");
-
-  if (!text) {
-    return {
-      ...CATEGORY.otro,
-      subcategory_slug: SUBCATEGORY.otros.slug,
-      subcategory_name: SUBCATEGORY.otros.name,
-    };
-  }
-
-  const withSubcategory = (category) => {
-    const subcategory = matchSubcategory(category.slug, text);
-    return {
-      ...category,
-      subcategory_slug: subcategory.slug,
-      subcategory_name: subcategory.name,
-    };
-  };
-
-  const isClearlySport = has(text, SPORTS_RE);
-  const isClearlyCinema = has(text, CINEMA_RE);
-  const isClearlyTech = has(text, TECH_RE);
-  const isClearlyMusic = has(text, MUSIC_RE);
-  const isClearlyArt = has(text, ARTS_RE);
-  const isClearlyFood = has(text, FOOD_RE) || has(text, FOOD_MARKET_RE);
-  const isStrongFood = has(text, STRONG_FOOD_RE) || has(title, FOOD_MARKET_RE);
-  const isClearlyEducation = has(text, EDUCATION_RE);
-  const titleLooksEducational = has(title, EDUCATION_TITLE_RE);
-  const titleLooksMusic = has(title, TITLE_MUSIC_RE);
-  const titleLooksArt = has(title, TITLE_ART_RE);
-  const titleLooksSport = has(title, TITLE_SPORTS_RE);
-  const titleLooksCinema = has(title, TITLE_CINEMA_RE);
-  const titleLooksTech = has(title, TITLE_TECH_RE);
-  const titleLooksFood = has(title, TITLE_FOOD_RE) || has(title, FOOD_MARKET_RE);
-
-  // El título es la señal más fiable. Evita que palabras del recinto o de una
-  // descripción larga manden un ballet/exposición/concierto a otra categoría.
-  if (titleLooksSport) return withSubcategory(CATEGORY.deportes);
-  if (titleLooksFood && !titleLooksArt) return withSubcategory(CATEGORY.gastronomia);
-  if (titleLooksCinema && !titleLooksMusic && !titleLooksArt) return withSubcategory(CATEGORY.cine);
-  if (titleLooksMusic && !titleLooksArt) return withSubcategory(CATEGORY.musica);
-  if (titleLooksArt) return withSubcategory(CATEGORY.arte);
-  if (titleLooksTech && !isClearlyArt && !isClearlyMusic) return withSubcategory(CATEGORY.tecnologia);
-
-  // Categorías muy específicas: si aparecen de forma clara, deben ganar a textos
-  // genéricos como "cultural", "jornada" o "familia".
-  if (isClearlySport) return withSubcategory(CATEGORY.deportes);
-  if (isClearlyCinema && !isClearlyArt && !isClearlyMusic) return withSubcategory(CATEGORY.cine);
-  if (isClearlyTech && !isClearlyArt && !isClearlyMusic) return withSubcategory(CATEGORY.tecnologia);
-
-  if (isClearlyFood && !isClearlyArt) return withSubcategory(CATEGORY.gastronomia);
-  if (isClearlyFood && isClearlyArt && isStrongFood && has(title, STRONG_FOOD_RE)) {
-    return withSubcategory(CATEGORY.gastronomia);
-  }
-
-  // Si el título dice "taller/curso/charla..." es más útil verlo en Educación,
-  // salvo que ya haya ganado una categoría específica como deporte, cine,
-  // tecnología o gastronomía.
-  if (titleLooksEducational && !isClearlyFood) return withSubcategory(CATEGORY.educacion);
-
-  if (isClearlyArt && !isClearlyMusic) return withSubcategory(CATEGORY.arte);
-  if (isClearlyMusic && !isClearlyArt) return withSubcategory(CATEGORY.musica);
-
-  if (isClearlyArt && isClearlyMusic) {
-    return has(title, MUSIC_RE) && !has(title, ARTS_RE)
-      ? withSubcategory(CATEGORY.musica)
-      : withSubcategory(CATEGORY.arte);
-  }
-
-  if (isClearlyEducation) return withSubcategory(CATEGORY.educacion);
-
-  return withSubcategory(CATEGORY.otro);
+// Keep metadata fields separate; do not stringify objects to "[object Object]".
+function metadataValues(value) {
+  if (!value) return [];
+  if (Array.isArray(value)) return value.flatMap(metadataValues);
+  if (typeof value === 'object') return metadataValues(value.name || value.label || value.title || value.value);
+  return String(value).split(/[,;|]/).map((part) => {
+    // Gencat/Madrid send taxonomy paths, not display labels.
+    const leaf = /[:/].*\//.test(part) ? part.split('/').filter(Boolean).pop() : part;
+    try { return decodeURIComponent(leaf).replace(/([a-z])([A-Z])/g, '$1 $2'); }
+    catch { return leaf; }
+  });
 }
 
-export { categoryFromText };
+// Concrete event types before subject words. This avoids treating an exhibition
+// about food as a tasting, or a documentary about rock as a live concert.
+const TITLE_RULES = [
+  [/\b(exposicio\w*|exhibition\w*)\b/, 'arte', 'exposiciones'],
+  [/\b(documental\w*|documentary)\b/, 'cine', 'documentales'],
+  [/\b(monolog\w*|monoleg\w*|comedia|comedy|stand up|humor)\b/, 'arte', 'comedia-monologos'],
+  [/\b(ballet|danza|dansa)\b/, 'arte', 'danza'],
+  [/\b(circo|circ|circus|clown|titelles|titeres)\b/, 'arte', 'circo'],
+  [/\b(show musical|teatro musical|teatre musical|musicales|el musical)\b/, 'arte', 'teatro'],
+  [/\b(visita\w* guiada\w*|portes obertes|puertas abiertas|museu\w*|museo\w*)\b/, 'arte', 'museos-visitas'],
+  [/\b(magia|mago|magician|cabaret)\b/, 'arte', 'arte-otros'],
+  [/\b(feria|fira|festival)\b.*\bgastronom\w*\b/, 'gastronomia', 'ferias-gastronomicas'],
+  [/\b(taller\w*|workshop)\b.*\b(cocina|cuina|gastronom\w*)\b/, 'gastronomia', 'talleres-cocina'],
+  [/\b(catas?|tast|tastos|degustacio\w*|maridaje|maridatge)\b/, 'gastronomia', 'catas'],
+  [/\b(taller\w*|workshop\w*)\b/, 'educacion', 'talleres'],
+  [/^jornada\b/, 'educacion', 'charlas'],
+  [/\b(charla\w*|xerrad\w*|conferencia\w*|conferencie\w*|coloquio\w*|col loqui\w*|cafes cientifics|presentacion del libro|presentacio del llibre)\b/, 'educacion', 'charlas'],
+  [/\b(curso\w*|curs|cursos|formacio\w*|seminari\w*|masterclass)\b/, 'educacion', 'cursos'],
+  [/\b(cine|cinema|pelicula\w*|pel licul\w*|filmets|film\w*|proyeccio\w*|projeccio\w*|cortometraje\w*|curtmetratge\w*)\b/, 'cine', 'peliculas'],
+  [/\b(teatro|teatre|theatre|theater)\b/, 'arte', 'teatro'],
+  [/\b(festival\w*|primavera sound|cruilla|sonar)\b.*\b(musica|jazz|rock|pop)\b/, 'musica', 'festivales'],
+  [/\b(dj|electronica|techno|house)\b/, 'musica', 'dj-electronica'],
+  [/\b(jazz|blues|swing|soul)\b/, 'musica', 'jazz-blues'],
+  [/\b(clasica|opera|orquesta|orquestra|sinfonic\w*|zarzuela)\b/, 'musica', 'clasica-opera'],
+  [/\b(flamenco|sevillanas|rumba)\b/, 'musica', 'flamenco'],
+  [/\b(musica|conciertos?|concerts?|recital\w*|gira|rock|pop|metal|indie|rap|hip hop|reggaeton|tributo\w*|tribut\w*|acustic\w*)\b/, 'musica', 'conciertos'],
+  [/\b(futbol|football|soccer)\b/, 'deportes', 'futbol'],
+  [/\b(basket\w*|basquet|baloncesto)\b/, 'deportes', 'baloncesto'],
+  [/\b(running|carrera\w*|cursa|curses|maraton\w*|marato|trail|ironman|ultra|triathlon|triatlo\w*)\b/, 'deportes', 'running'],
+  [/\b(yoga|fitness|pilates|zumba)\b/, 'deportes', 'fitness-yoga'],
+  [/\b(senderism\w*|trekking|caminada|caminar|hiking)\b/, 'deportes', 'senderismo'],
+  [/\b(motocicl\w*|automovilis\w*|karting|rally|formula 1|motogp)\b/, 'deportes', 'motor'],
+  [/\b(wrestling|lucha libre|boxeo|tenis|tennis|padel|snorkel|natacio\w*|ciclism\w*)\b/, 'deportes', 'deportes-otros'],
+  [/\b(gaming|videojuego\w*|videojoc\w*|e sports)\b/, 'tecnologia', 'gaming'],
+  [/\b(robotica|robotics|robots?)\b/, 'tecnologia', 'robotica'],
+  [/\b(software|inteligencia artificial|programacion|programacio|hackathon)\b/, 'tecnologia', 'ia-software'],
+  [/\b(startup\w*|networking empresarial)\b/, 'tecnologia', 'startups'],
+  [/\b(gastronom\w*|showcooking|cuina|cocina)\b/, 'gastronomia', 'gastronomia-otros'],
+  [/\b(semana del libro|setmana del llibre|club de lectura|poesia|literatura|presenten el llibre)\b/, 'educacion', 'charlas'],
+  [/\b(fiesta\w* popular\w*|festes populars|festa major|fiesta mayor|verbena|romeria)\b/, 'otro', 'fiestas-populares'],
+  [/\b(mercadillo\w*|rastro)\b/, 'otro', 'mercadillos'],
+  [/\b(feria\w*|fira|fires)\b/, 'otro', 'ferias'],
+];
+
+function fromTitle(text) {
+  const rule = TITLE_RULES.find(([pattern]) => pattern.test(text));
+  return rule ? rule.slice(1) : null;
+}
+
+export function categoryFromText(input = '', ...legacyParts) {
+  // Positional calls remain supported, but all importers use named fields.
+  const event = input && typeof input === 'object'
+    ? input : { title: input, description: legacyParts.filter(Boolean).join(' ') };
+  const title = normalize(event.title);
+  const titleMatch = fromTitle(title);
+  const genres = [event.subgenre, event.genre].flatMap(metadataValues);
+  const categories = metadataValues(event.categories);
+  const titleIsFormat = /\b(exposicio\w*|documental\w*|ballet|monolog\w*|monoleg\w*|comedia|cine|cinema|filmets|show musical|teatro musical|festa major|fiesta mayor)\b/.test(title)
+    || /^(taller\w*|curso\w*|curs)\b/.test(title) || /^jornada\s*:/i.test(event.title || '');
+  for (const value of [...genres, ...categories]) {
+    // Subject tags in public agendas can contradict an explicit event format.
+    // Official genres still win (e.g. Magia beats the artist name El Mago Pop).
+    if (!genres.includes(value) && titleIsFormat && titleMatch) return result(...titleMatch, 'title');
+    const mapped = LABELS.get(normalize(value));
+    if (mapped) {
+      // A festival is a format; the feed can still describe its genre as Classical.
+      if (mapped[0] === 'musica' && /\bfestival\w*\b/.test(title)) {
+        return result('musica', 'festivales', 'provider+title');
+      }
+      return result(...mapped, 'provider');
+    }
+  }
+  const broad = [...genres, ...categories, ...metadataValues(event.segment)]
+    .map((value) => BROAD_LABELS.get(normalize(value))).find(Boolean);
+  // Refine within an official broad category; do not let a person's name override it.
+  if (broad?.[0] === 'musica' && /\bfestival\w*\b/.test(title)) return result('musica', 'festivales', 'provider+title');
+  if (broad) return result(...(titleMatch && (titleMatch[0] === broad[0] || titleIsFormat) ? titleMatch : broad), titleIsFormat ? 'title' : 'provider');
+  if (titleMatch) return result(...titleMatch, 'title');
+
+  // Description is the last resort. Multiple different subjects are ambiguous,
+  // not a reason to give Sports automatic priority. Ignore generic "carrera",
+  // "tour", "pop", "motor", "digital" and venue words at this stage.
+  const description = normalize(event.description).slice(0, 1600);
+  const strongDescriptionRules = [
+    [/\b(exposicio\w*|exhibition\w*)\b/, 'arte', 'exposiciones'],
+    [/\b(documental\w*|documentary)\b/, 'cine', 'documentales'],
+    [/\b(monolog\w*|monoleg\w*|stand up|comedia)\b/, 'arte', 'comedia-monologos'],
+    [/\b(ballet|espectaculo de danza|espectacle de dansa)\b/, 'arte', 'danza'],
+    [/\b(show musical|teatro musical|teatre musical)\b/, 'arte', 'teatro'],
+    [/\b(visita guiada|visites guiades)\b/, 'arte', 'museos-visitas'],
+    [/\b(conciertos?|concerts?|recital\w*)\b/, 'musica', 'conciertos'],
+    [/\b(taller\w*|workshop\w*)\b/, 'educacion', 'talleres'],
+    [/\b(xerrad\w*|conferencia\w*|conferencie\w*|coloquio\w*|col loqui\w*|presenten el llibre)\b/, 'educacion', 'charlas'],
+    [/\b(curso de|curs de|seminario de|seminari de)\b/, 'educacion', 'cursos'],
+    [/\b(carrera popular|cursa popular|maraton|running|triatlon)\b/, 'deportes', 'running'],
+    [/\b(senderismo|senderisme|trekking|caminada)\b/, 'deportes', 'senderismo'],
+    [/\b(taller de cocina|taller de cuina|feria gastronomica|cata de vinos|tast de vins)\b/, 'gastronomia', 'gastronomia-otros'],
+    [/\b(inteligencia artificial|programacion de software|robotica)\b/, 'tecnologia', 'tecnologia-otros'],
+  ];
+  const matches = strongDescriptionRules.filter(([pattern]) => pattern.test(description));
+  const descriptionCategories = new Set(matches.map(([, category]) => category));
+  if (descriptionCategories.size === 1 && matches.length) return result(...matches[0].slice(1), 'description');
+  return result('otro', 'otros', 'unclassified');
+}

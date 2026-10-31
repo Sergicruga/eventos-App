@@ -93,7 +93,7 @@ const formatGaliciaEvent = (item) => {
   const timeStart = parseTime(item.descriptionHtml);
   const city = cityFromText(`${description} ${title}`);
   const coords = city ? cityCoords[city] : { latitude: null, longitude: null };
-  const category = categoryFromText(title, description);
+  const category = categoryFromText({ title, description });
   const image = imageFromHtml(item.descriptionHtml);
 
   return {

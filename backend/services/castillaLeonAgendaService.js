@@ -50,13 +50,7 @@ const formatCastillaLeonEvent = (item) => {
   const longitude = Number(item.longitud ?? item.posicion?.lon);
   const timeStart = parseTime(item.hora_inicio);
   const image = cleanImageUrl(item.imagen_evento_ampliada || item.imagen_evento);
-  const category = categoryFromText(
-    title,
-    description,
-    item.categoria,
-    item.tematica,
-    item.destinatarios
-  );
+  const category = categoryFromText({ title, description, categories: [item.categoria, item.tematica] });
   const url = item.enlace_contenido || null;
 
   return {

@@ -54,13 +54,7 @@ const formatGijonEvent = (item) => {
   );
   const image = String(item.imagen || "").trim() || null;
   const url = item.alias || null;
-  const category = categoryFromText(
-    title,
-    description,
-    item.materia,
-    item.tipo,
-    item.etiquetas
-  );
+  const category = categoryFromText({ title, description, categories: [item.tipo, item.materia, item.etiquetas] });
 
   return {
     id: `gijon_${id}`,
