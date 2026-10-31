@@ -6,17 +6,21 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  Image,
+  AppState,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { EventContext } from '../EventContext';
 import * as Location from 'expo-location';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import styles from './HomeScreen.styles';
 import { AuthContext } from '../context/AuthContext';
 import { requestNotificationPermission } from '../utils/notifications';
 import { EVENT_CATEGORIES, eventMatchesCategory } from '../constants/categories';
-import { isUpcoming } from '../utils/dateHelpers';
+import { isUpcoming, formatDateDMY } from '../utils/dateHelpers';
+import { selectFeaturedEvents } from '../utils/featuredEvents';
+import { getEventImageSource } from '../utils/imageSource';
 
 // ✅ AdMob Banner
 import { BannerAd, BannerAdSize, TestIds, MobileAds } from 'react-native-google-mobile-ads';
@@ -56,6 +60,8 @@ export default function HomeScreen() {
   const [adReady, setAdReady] = useState(false);
   const [showRadiusOptions, setShowRadiusOptions] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [campaignNow, setCampaignNow] = useState(Date.now());
+  const isFocused = useIsFocused();
   const myUserId = user?.id != null ? String(user.id) : null;
   
   const locLoading = eventCtx.locLoading ?? false;
@@ -64,6 +70,26 @@ export default function HomeScreen() {
   const searchRadius = eventCtx.searchRadius ?? 25;
   const setSearchRadius = eventCtx.setSearchRadius ?? (() => {});
   const refreshEvents = eventCtx.refreshEvents ?? (() => {});
+
+  useEffect(() => {
+    if (isFocused) setCampaignNow(Date.now());
+  }, [isFocused]);
+
+  // Expire promotions even when Home is left open or the app resumes from sleep.
+  useEffect(() => {
+    if (!isFocused) return;
+    const updateClock = () => setCampaignNow(Date.now());
+    const timer = setInterval(updateClock, 60000);
+    const nextBoundary = locationFilteredEvents.flatMap((event) => [
+      Date.parse(event.featured_campaign?.startsAt), Date.parse(event.featured_campaign?.endsAt),
+    ]).filter((time) => time > Date.now()).sort((a, b) => a - b)[0];
+    const boundaryTimer = nextBoundary && nextBoundary - Date.now() < 2147483647
+      ? setTimeout(updateClock, nextBoundary - Date.now() + 50) : null;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setCampaignNow(Date.now());
+    });
+    return () => { clearInterval(timer); clearTimeout(boundaryTimer); subscription.remove(); };
+  }, [isFocused, locationFilteredEvents, campaignNow]);
 
   useEffect(() => {
     (async () => {
@@ -110,6 +136,11 @@ export default function HomeScreen() {
       .filter((ev) => isUpcoming(ev.date))
       .filter((ev) => !isCreatedByMe(ev));
   }, [locationFilteredEvents, myUserId]);
+  const featuredEvents = useMemo(() => selectFeaturedEvents(upcomingEvents, {
+    now: campaignNow,
+    hasLocation: Boolean(coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)),
+    radiusKm: searchRadius,
+  }), [upcomingEvents, campaignNow, coords, searchRadius]);
   const normalizeTitleKey = (title = '') => {
     let t = String(title || '').toLowerCase();
     t = t.split('|')[0].trim();
@@ -258,14 +289,40 @@ export default function HomeScreen() {
         </View>
       )}
 
-      <Text style={styles.header}>Explora categorías</Text>
-      <Text style={styles.subtitle}>Encuentra eventos que te interesen</Text>
-
       <FlatList
         data={EVENT_CATEGORIES}
         keyExtractor={(item) => item.slug}
         renderItem={renderCategoryGrid}
         numColumns={2}
+        ListHeaderComponent={
+          <View>
+            {featuredEvents.length > 0 && (
+              <View style={styles.featuredSection}>
+                <Text style={styles.featuredHeading}>Destacados cerca de ti</Text>
+                {featuredEvents.map((event) => (
+                  <TouchableOpacity
+                    key={event.featured_campaign.id}
+                    style={styles.featuredCard}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${event.title}. Promocionado. Ver evento y entradas`}
+                    onPress={() => navigation.navigate('EventDetail', { event })}
+                  >
+                    <Image source={getEventImageSource(event.image)} style={styles.featuredImage} />
+                    <View style={styles.featuredBody}>
+                      <Text style={styles.featuredBadge}>Promocionado · entradas.com</Text>
+                      <Text style={styles.featuredTitle}>{event.title}</Text>
+                      <Text style={styles.featuredLocation}>{event.location}</Text>
+                      <Text style={styles.featuredLocation}>Próxima función: {formatDateDMY(event.date)}</Text>
+                      <Text style={styles.featuredAction}>Ver evento y entradas →</Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+            <Text style={styles.header}>Explora categorías</Text>
+            <Text style={styles.subtitle}>Encuentra eventos que te interesen</Text>
+          </View>
+        }
         scrollEnabled={true}
         // ✅ sin tocar tu estilo: solo añadimos un paddingBottom para que el banner no tape nada
         contentContainerStyle={[styles.categoriesGridContent, { paddingBottom: 80 }]}

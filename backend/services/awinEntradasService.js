@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import zlib from "zlib";
 import { categoryFromText } from "./categoryUtils.js";
+import { applyFeaturedCampaign } from "./featuredCampaigns.js";
 
 const CACHE_TTL_MS = Number(process.env.AWIN_ENTRADAS_CACHE_TTL_MS || 6 * 60 * 60 * 1000);
 const DEFAULT_MAX_EVENTS = Number(process.env.AWIN_ENTRADAS_MAX_EVENTS || 350);
@@ -199,6 +200,7 @@ async function loadAwinEntradasEvents() {
   const events = rows
     .map(mapAwinRowToEvent)
     .filter(Boolean)
+    .map(applyFeaturedCampaign)
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
   cache = { fetchedAt: now, events };

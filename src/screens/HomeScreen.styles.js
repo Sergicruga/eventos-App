@@ -8,6 +8,15 @@ const CARD_HEIGHT = 235; // 135 image + 100 overlay
 const CATEGORY_CARD_SIZE = (SCREEN_WIDTH - 48) / 2; // 2 columns with padding
 
 export default StyleSheet.create({
+  featuredSection: { paddingHorizontal: 12, marginBottom: 24 },
+  featuredHeading: { fontSize: 22, fontWeight: '700', color: '#234567', marginBottom: 12 },
+  featuredCard: { backgroundColor: '#fff', borderRadius: 18, overflow: 'hidden', marginBottom: 12 },
+  featuredImage: { width: '100%', height: 150, backgroundColor: '#e6eaf3' },
+  featuredBody: { padding: 16 },
+  featuredBadge: { color: '#58687c', fontSize: 12, marginBottom: 8 },
+  featuredTitle: { color: '#234567', fontWeight: '700', fontSize: 20, marginBottom: 6 },
+  featuredLocation: { color: '#58687c', fontSize: 14, marginBottom: 12 },
+  featuredAction: { color: '#1976d2', fontWeight: '700', fontSize: 15 },
   container: {
     flex: 1,
     backgroundColor: '#f3f6fc',

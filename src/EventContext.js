@@ -81,7 +81,11 @@ const dedupeApiEvents = (arr = []) => {
       );
       
       const candidates = nonVipEvents.length > 0 ? nonVipEvents : group;
-      result.push(candidates.find(hasBuyUrl) || candidates[0]);
+      // Preserve campaign metadata and its own Awin link across provider duplicates.
+      const promoted = candidates.filter((ev) => ev.featured_campaign && hasBuyUrl(ev));
+      // Keep sessions until location/date filtering; Home groups them into one card.
+      if (promoted.length) result.push(...promoted);
+      else result.push(candidates.find(hasBuyUrl) || candidates[0]);
     }
   });
   
@@ -631,6 +635,7 @@ export function EventProvider({ children }) {
             location: ev.location ?? '',
             type: ev.type || 'local',
             source: ev.source || null,
+            featured_campaign: ev.featured_campaign || null,
             externalId: ev.externalId || ev.external_id || null,
             url: ev.url || null,
             purchaseUrl: ev.purchaseUrl || ev.purchase_url || ev.url || null,

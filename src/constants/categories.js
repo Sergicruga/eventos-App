@@ -46,6 +46,7 @@ export const EVENT_CATEGORIES = [
     color: '#FFE66D',
     subcategories: [
       { slug: 'teatro', name: 'Teatro' },
+      { slug: 'musicales', name: 'Musicales' },
       { slug: 'exposiciones', name: 'Exposiciones' },
       { slug: 'danza', name: 'Danza' },
       { slug: 'circo', name: 'Circo' },
