@@ -21,7 +21,8 @@ import {
   findCategoryBySlug,
   getSubcategoriesForCategory,
 } from '../constants/categories';
-import { isUpcoming, formatDateDMY } from '../utils/dateHelpers';
+import { formatDateDMY } from '../utils/dateHelpers';
+import { countDistinctDiscoveryEvents } from '../../backend/shared/eventSearch.cjs';
 
 function getDistanceKm(lat1, lon1, lat2, lon2) {
   if (lat1 == null || lat2 == null) return null;
@@ -121,7 +122,6 @@ export default function CategoryEventsScreen({ route }) {
   // Filter events by category
   const categoryEvents = useMemo(() => {
     return locationFilteredEvents
-      .filter(ev => isUpcoming(ev.date))
       .filter(ev => !isCreatedByMe(ev))
       .filter(ev => eventMatchesCategory(ev, activeSlug));
   }, [locationFilteredEvents, activeSlug, myUserId, favorites]);
@@ -129,11 +129,11 @@ export default function CategoryEventsScreen({ route }) {
   const subcategories = useMemo(() => getSubcategoriesForCategory(activeSlug), [activeSlug]);
 
   const subcategoryCounts = useMemo(() => {
-    const counts = { todos: categoryEvents.length };
+    const counts = { todos: countDistinctDiscoveryEvents(categoryEvents) };
     subcategories.forEach((sub) => {
-      counts[sub.slug] = categoryEvents.filter((event) =>
+      counts[sub.slug] = countDistinctDiscoveryEvents(categoryEvents.filter((event) =>
         eventMatchesSubcategory(event, sub.slug, activeSlug)
-      ).length;
+      ));
     });
     return counts;
   }, [categoryEvents, subcategories, activeSlug]);
@@ -209,6 +209,10 @@ export default function CategoryEventsScreen({ route }) {
   return (
     <View style={styles.container}>
       <Text style={styles.header}>{activeCategory?.name || 'Eventos'}</Text>
+      <Text style={{ color: '#58687c', marginHorizontal: 20, marginBottom: 12 }}>
+        {eventCtx.destination?.label || eventCtx.city || 'Tu ubicación'} · {eventCtx.searchRadius || 25} km
+        {eventCtx.startDate ? ` · ${formatDateDMY(eventCtx.startDate)} – ${formatDateDMY(eventCtx.endDate)}` : ''}
+      </Text>
       <View style={styles.searchBarWrapper}>
         <Ionicons name="search" size={20} color="#1976d2" style={{ marginRight: 8 }} />
         <TextInput
@@ -277,7 +281,7 @@ export default function CategoryEventsScreen({ route }) {
           <View style={styles.centered}>
             <Ionicons name="sad-outline" size={48} color="#1976d2" />
             <Text style={{ color: '#1976d2', marginTop: 8 }}>
-              No hay eventos en {activeCategory?.name || 'esta categoría'}.
+              No hay eventos en {activeCategory?.name || 'esta categoría'} para la ubicación y fechas seleccionadas.
             </Text>
           </View>
         }

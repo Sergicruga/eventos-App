@@ -35,14 +35,14 @@ const categoryFromClassification = (classifications = [], title = '') => {
  * Without that filter, Ticketmaster can return music, sports, arts/theatre,
  * film, family and miscellaneous events from all available Ticketmaster sources.
  */
-async function fetchTicketmasterEventsByCity(city = "Madrid", size = DEFAULT_EVENTS_PER_CITY) {
+async function fetchTicketmasterEventsByCity(city = "Madrid", size = DEFAULT_EVENTS_PER_CITY, dateRange = {}) {
   const TICKETMASTER_API_KEY = getApiKey();
   if (!TICKETMASTER_API_KEY) {
     console.warn("Ticketmaster API key not configured");
     return [];
   }
 
-  const cacheKey = `${String(city).trim().toLowerCase()}:${size}`;
+  const cacheKey = `${String(city).trim().toLowerCase()}:${size}:${dateRange.startDate || ''}:${dateRange.endDate || ''}`;
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.updatedAt < CACHE_TTL_MS) {
     return cached.events;
@@ -57,6 +57,9 @@ async function fetchTicketmasterEventsByCity(city = "Madrid", size = DEFAULT_EVE
       sort: "date,asc",
       locale: "es-es",
     });
+    if (dateRange.startDate && dateRange.endDate) {
+      params.set('localStartEndDateTime', `${dateRange.startDate}T00:00:00,${dateRange.endDate}T23:59:59`);
+    }
 
     const url = `${TICKETMASTER_API_URL}?${params}`;
     const response = await fetch(url, {
@@ -75,6 +78,7 @@ async function fetchTicketmasterEventsByCity(city = "Madrid", size = DEFAULT_EVE
     const events = data?._embedded?.events || [];
     const formatted = formatTicketmasterEvents(events);
 
+    if (cache.size >= 100) cache.delete(cache.keys().next().value);
     cache.set(cacheKey, { events: formatted, updatedAt: Date.now() });
     console.log(`Ticketmaster: ${formatted.length} eventos actualizados para ${city}`);
     return formatted;
@@ -98,12 +102,13 @@ async function fetchMusicEventsByCity(city = "Madrid", size = DEFAULT_EVENTS_PER
 async function fetchMusicEventsMultipleCities(
   cities = ["Madrid", "Barcelona", "Valencia"],
   sizePerCity = DEFAULT_EVENTS_PER_CITY,
+  dateRange = {},
 ) {
   const uniqueCities = [...new Set(cities.map((city) => String(city).trim()).filter(Boolean))];
   const results = [];
 
   for (const city of uniqueCities) {
-    results.push(...(await fetchTicketmasterEventsByCity(city, sizePerCity)));
+    results.push(...(await fetchTicketmasterEventsByCity(city, sizePerCity, dateRange)));
   }
 
   return results;
@@ -145,6 +150,7 @@ function formatTicketmasterEvents(events) {
       title: event.name,
       description: event.description || event.info || `Evento: ${event.name}`,
       date: eventDate,
+      endDate: event.dates?.end?.localDate || eventDate,
       timeStart: eventTime,
       startsAt: `${eventDate}T${eventTime}:00`,
       location,

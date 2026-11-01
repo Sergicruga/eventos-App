@@ -25,6 +25,7 @@ import {
   uploadUserPhoto,
 } from "../api/users";
 import { SafeAreaView } from "react-native-safe-area-context";
+import AppVersionInfo from '../components/AppVersionInfo';
 
 /* -----------------------------------------------------------------------------  
   Helpers de fecha  
@@ -600,6 +601,7 @@ export default function ProfileScreen() {
         }
         ListFooterComponent={
           isMe ? (
+            <View>
             <TouchableOpacity
               onPress={() => navigation.navigate("PrivacyPolicy")}
               activeOpacity={0.9}
@@ -616,6 +618,8 @@ export default function ProfileScreen() {
               </View>
               <Ionicons name="chevron-forward-outline" size={20} color="#9CA3AF" />
             </TouchableOpacity>
+            <AppVersionInfo />
+            </View>
           ) : null
         }
         renderItem={({ item }) => {

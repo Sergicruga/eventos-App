@@ -10,7 +10,7 @@ import React, {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { AuthContext } from './context/AuthContext';
 import { API_URL } from './config';
 import { addFavorite, getFavoriteIds, removeFavorite } from './api/favorites';
@@ -18,6 +18,7 @@ import { attend as apiAttend, unattend as apiUnattend } from './api/attendees';
 import { pickAndPersistImage } from './utils/pickAndPersistImage';
 import { filterEventsByRadius } from './utils/locationUtils';
 import { resolveImageUrl } from './utils/imageSource';
+import { localToday, validateDateRange, filterEventsByDateRange, validCoordinates, getSearchLocation } from '../backend/shared/eventSearch.cjs';
 
 // Proveer un valor por defecto mínimo para evitar errores si se consume fuera del Provider
 export const EventContext = createContext({ events: [] });
@@ -60,8 +61,9 @@ const dedupeApiEvents = (arr = []) => {
       return;
     }
 
-    const key = normalizeTitleKey(ev.title);
-    if (!key) return;
+    const titleKey = normalizeTitleKey(ev.title);
+    if (!titleKey) return;
+    const key = `${titleKey}:${String(ev.city || '').toLowerCase()}:${ev.date || ''}`;
     
     if (!groups[key]) {
       groups[key] = [];
@@ -111,12 +113,16 @@ const parseJsonSafe = async (res) => {
 
 async function safeFetch(url, options = {}, { timeoutMs = 12000 } = {}) {
   const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  if (options.signal?.aborted) controller.abort();
+  options.signal?.addEventListener('abort', onAbort, { once: true });
   const t = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { ...options, signal: controller.signal });
     return res;
   } finally {
     clearTimeout(t);
+    options.signal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -130,6 +136,7 @@ const BASE_FAVORITES_KEY = 'favoritos_eventos_ids';
 const BASE_FAVORITES_MAP_KEY = 'favoritos_eventos_map';
 const EVENT_IMAGE_OVERRIDES_KEY = 'event_image_overrides'; // global (por dispositivo)
 const SEARCH_RADIUS_KEY = 'search_radius_km'; // user's search radius preference
+const SEARCH_PREFERENCES_KEY = 'goplan_destination_search_v1';
 
 const storageKey = (base, uid) => `${base}:${uid ?? 'guest'}`;
 
@@ -381,6 +388,41 @@ export function EventProvider({ children }) {
   const [city, setCity] = useState(null);
   const [locLoading, setLocLoading] = useState(true);
   const [searchRadius, setSearchRadius] = useState(25); // km, default 25
+  const [searchPreferences, setSearchPreferencesState] = useState({ destination: null, startDate: '', endDate: '' });
+  const [searchReady, setSearchReady] = useState(false);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [eventsError, setEventsError] = useState('');
+  const [today, setToday] = useState(localToday());
+  const destination = searchPreferences.destination;
+  const { coords: searchCoords, city: searchCity } = getSearchLocation(coords, city, destination);
+  const startDate = searchPreferences.startDate;
+  const endDate = searchPreferences.endDate;
+  const setSearchPreferences = useCallback((preferences) => {
+    if (preferences.destination && (!validCoordinates(preferences.destination) || !preferences.destination.city)) throw new Error('Elige un destino válido.');
+    if (!validateDateRange(preferences.startDate, preferences.endDate)) throw new Error('Selecciona un rango de fechas válido.');
+    setSearchPreferencesState({ destination: preferences.destination || null,
+      startDate: preferences.startDate || '', endDate: preferences.endDate || '' });
+  }, []);
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(SEARCH_PREFERENCES_KEY).then((raw) => {
+      if (!raw || !active) return;
+      const saved = JSON.parse(raw);
+      const destination = saved.destination && validCoordinates(saved.destination) && saved.destination.city ? saved.destination : null;
+      const datesValid = validateDateRange(saved.startDate, saved.endDate) && saved.endDate >= localToday();
+      setSearchPreferencesState({ destination, startDate: datesValid ? saved.startDate : '', endDate: datesValid ? saved.endDate : '' });
+    }).catch(() => {}).finally(() => { if (active) setSearchReady(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (searchReady) AsyncStorage.setItem(SEARCH_PREFERENCES_KEY, JSON.stringify(searchPreferences)).catch(() => {});
+  }, [searchReady, searchPreferences]);
+  useEffect(() => {
+    const update = () => setToday(localToday());
+    const timer = setInterval(update, 60000);
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') update(); });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, []);
 
   // Favoritos
   const [favorites, setFavorites] = useState([]);
@@ -410,15 +452,15 @@ export function EventProvider({ children }) {
     ).catch(() => {});
   }, [imageOverrides]);
 
-  // ===== Ubicación (una vez) =====
-  useEffect(() => {
-    (async () => {
+  // GPS remains independent from the destination used to explore events.
+  const requestCurrentLocation = useCallback(async () => {
+      setLocLoading(true);
       try {
         const { status } =
           await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') {
           setLocLoading(false);
-          return;
+          return false;
         }
         const loc = await Location.getCurrentPositionAsync({});
         const c = {
@@ -436,11 +478,18 @@ export function EventProvider({ children }) {
             null;
           setCity(cityName);
         } catch {}
+        return true;
+      } catch {
+        return false;
       } finally {
         setLocLoading(false);
       }
-    })();
   }, []);
+  useEffect(() => { requestCurrentLocation(); }, [requestCurrentLocation]);
+  const useCurrentLocation = useCallback(() => {
+    setSearchPreferencesState({ destination: null, startDate: '', endDate: '' });
+    if (!validCoordinates(coords)) requestCurrentLocation();
+  }, [coords, requestCurrentLocation]);
 
   // ===== Load search radius from storage =====
   useEffect(() => {
@@ -541,7 +590,11 @@ export function EventProvider({ children }) {
 
   // ===== Cargar eventos al cambiar usuario =====
   useEffect(() => {
+    if (!searchReady) return;
     let cancelled = false;
+    const requestController = new AbortController();
+    setEventsLoading(true);
+    setEventsError('');
 
     (async () => {
       // 1) caché
@@ -576,14 +629,16 @@ export function EventProvider({ children }) {
           if (!base) continue;
           const params = [];
           if (uid) params.push(`userId=${uid}`);
-          if (city) params.push(`city=${encodeURIComponent(city)}`);
-          if (coords?.latitude != null) params.push(`latitude=${encodeURIComponent(coords.latitude)}`);
-          if (coords?.longitude != null) params.push(`longitude=${encodeURIComponent(coords.longitude)}`);
+          if (searchCity) params.push(`city=${encodeURIComponent(searchCity)}`);
+          if (searchCoords?.latitude != null) params.push(`latitude=${encodeURIComponent(searchCoords.latitude)}`);
+          if (searchCoords?.longitude != null) params.push(`longitude=${encodeURIComponent(searchCoords.longitude)}`);
           if (searchRadius) params.push(`radius=${encodeURIComponent(searchRadius)}`);
+          if (startDate) params.push(`startDate=${encodeURIComponent(startDate)}`);
+          if (endDate) params.push(`endDate=${encodeURIComponent(endDate)}`);
           const queryString = params.length > 0 ? `?${params.join('&')}` : '';
           const url = `${base.replace(/\/$/, '')}/events${queryString}`;
           try {
-            const res = await safeFetch(url, {}, { timeoutMs: 8000 });
+            const res = await safeFetch(url, { signal: requestController.signal }, { timeoutMs: 25000 });
             if (!res.ok) continue;
             const json = await res.json();
             if (Array.isArray(json)) {
@@ -630,6 +685,7 @@ export function EventProvider({ children }) {
             title: ev.title,
             description: ev.description ?? '',
             date: yyyyMmDd || '',
+            endDate: ev.endDate || ev.end_date || null,
             timeStart: inferredTime || null,
             startsAt: derivedStartsAt || null,
             location: ev.location ?? '',
@@ -757,13 +813,15 @@ export function EventProvider({ children }) {
         return;
       } catch {
         // si falla server, se queda la caché
+        if (!cancelled) setEventsError('No se han podido actualizar los eventos. Desliza hacia abajo para reintentar.');
       }
-    })();
+    })().finally(() => { if (!cancelled) setEventsLoading(false); });
 
     return () => {
       cancelled = true;
+      requestController.abort();
     };
-  }, [uid, authToken, city, coords?.latitude, coords?.longitude, searchRadius, refreshTick]);
+  }, [uid, authToken, searchReady, searchCity, searchCoords?.latitude, searchCoords?.longitude, searchRadius, startDate, endDate, refreshTick]);
 
   const refreshEvents = useCallback(() => {
     setRefreshTick((tick) => tick + 1);
@@ -1410,18 +1468,21 @@ export function EventProvider({ children }) {
   
   // Location-filtered events
   const locationFilteredEvents = useMemo(() => {
-    const filtered = filterEventsByRadius(events, coords, searchRadius, city);
+    const nearby = filterEventsByRadius(events, searchCoords, searchRadius, searchCity);
+    const filtered = filterEventsByDateRange(nearby, { startDate: startDate || today, endDate: endDate || '9999-12-31' });
     console.log('Eventos por fuente:', {
-      city,
+      city: searchCity,
       searchRadius,
-      coords: coords
-        ? { latitude: coords.latitude, longitude: coords.longitude }
+      searchMode: destination ? 'destination' : 'nearby',
+      startDate, endDate,
+      coords: searchCoords
+        ? { latitude: searchCoords.latitude, longitude: searchCoords.longitude }
         : null,
       raw: countBySource(events),
       filtered: countBySource(filtered),
     });
     return filtered;
-  }, [events, coords, searchRadius, city]);
+  }, [events, searchCoords?.latitude, searchCoords?.longitude, searchCity, searchRadius, startDate, endDate, today, Boolean(destination)]);
 
   const value = useMemo(
     () => ({
@@ -1436,6 +1497,8 @@ export function EventProvider({ children }) {
       coords,
       city,
       locLoading,
+      destination, searchCoords, searchCity, startDate, endDate,
+      setSearchPreferences, useCurrentLocation, eventsLoading, eventsError,
       searchRadius,
       setSearchRadius,
       favorites,
@@ -1468,6 +1531,8 @@ export function EventProvider({ children }) {
       coords,
       city,
       locLoading,
+      destination, searchCoords?.latitude, searchCoords?.longitude, searchCity, startDate, endDate,
+      setSearchPreferences, useCurrentLocation, eventsLoading, eventsError,
       searchRadius,
       favorites,
       favoriteItems,

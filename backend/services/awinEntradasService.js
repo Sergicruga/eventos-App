@@ -2,6 +2,8 @@ import fs from "fs/promises";
 import zlib from "zlib";
 import { categoryFromText } from "./categoryUtils.js";
 import { applyFeaturedCampaign } from "./featuredCampaigns.js";
+import eventSearch from '../shared/eventSearch.cjs';
+const { filterEventsByDateRange } = eventSearch;
 
 const CACHE_TTL_MS = Number(process.env.AWIN_ENTRADAS_CACHE_TTL_MS || 6 * 60 * 60 * 1000);
 const DEFAULT_MAX_EVENTS = Number(process.env.AWIN_ENTRADAS_MAX_EVENTS || 350);
@@ -211,7 +213,7 @@ async function loadAwinEntradasEvents() {
   return events;
 }
 
-function filterAwinEvents(events, { citiesToFetch = [], userCoords = null, radiusKm = 25 } = {}) {
+function filterAwinEvents(events, { citiesToFetch = [], userCoords = null, radiusKm = 25, startDate = '', endDate = '' } = {}) {
   const normalizedCities = new Set(
     (citiesToFetch || []).map((city) => normalizeText(city)).filter(Boolean)
   );
@@ -234,7 +236,7 @@ function filterAwinEvents(events, { citiesToFetch = [], userCoords = null, radiu
     return true;
   });
 
-  return filtered.slice(0, DEFAULT_MAX_EVENTS);
+  return filterEventsByDateRange(filtered, { startDate, endDate }).slice(0, DEFAULT_MAX_EVENTS);
 }
 
 async function fetchAwinEntradasEvents(options = {}) {
@@ -253,4 +255,4 @@ function warmAwinEntradasCache() {
   });
 }
 
-export { fetchAwinEntradasEvents, warmAwinEntradasCache, mapAwinRowToEvent };
+export { fetchAwinEntradasEvents, warmAwinEntradasCache, mapAwinRowToEvent, filterAwinEvents };

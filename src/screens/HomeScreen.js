@@ -11,14 +11,14 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { EventContext } from '../EventContext';
-import * as Location from 'expo-location';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import styles from './HomeScreen.styles';
 import { AuthContext } from '../context/AuthContext';
 import { requestNotificationPermission } from '../utils/notifications';
 import { EVENT_CATEGORIES, eventMatchesCategory } from '../constants/categories';
-import { isUpcoming, formatDateDMY } from '../utils/dateHelpers';
+import { formatDateDMY } from '../utils/dateHelpers';
+import EventSearchControls from '../components/EventSearchControls';
 import { selectFeaturedEvents } from '../utils/featuredEvents';
 import { getEventImageSource } from '../utils/imageSource';
 
@@ -55,20 +55,15 @@ export default function HomeScreen() {
   const eventCtx = useContext(EventContext) || {};
   const locationFilteredEvents = eventCtx.locationFilteredEvents ?? [];
   const { user } = useContext(AuthContext);
-  const [loadingLocation, setLoadingLocation] = useState(true);
   const navigation = useNavigation();
   const [adReady, setAdReady] = useState(false);
-  const [showRadiusOptions, setShowRadiusOptions] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [campaignNow, setCampaignNow] = useState(Date.now());
   const isFocused = useIsFocused();
   const myUserId = user?.id != null ? String(user.id) : null;
   
-  const locLoading = eventCtx.locLoading ?? false;
-  const coords = eventCtx.coords ?? null;
-  const city = eventCtx.city ?? null;
+  const coords = eventCtx.searchCoords ?? null;
   const searchRadius = eventCtx.searchRadius ?? 25;
-  const setSearchRadius = eventCtx.setSearchRadius ?? (() => {});
   const refreshEvents = eventCtx.refreshEvents ?? (() => {});
 
   useEffect(() => {
@@ -90,18 +85,6 @@ export default function HomeScreen() {
     });
     return () => { clearInterval(timer); clearTimeout(boundaryTimer); subscription.remove(); };
   }, [isFocused, locationFilteredEvents, campaignNow]);
-
-  useEffect(() => {
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        setLoadingLocation(false);
-        return;
-      }
-      await Location.getCurrentPositionAsync({});
-      setLoadingLocation(false);
-    })();
-  }, []);
 
   useEffect(() => {
     requestNotificationPermission();
@@ -133,7 +116,6 @@ export default function HomeScreen() {
   // Get upcoming community events in the selected radius.
   const upcomingEvents = useMemo(() => {
     return locationFilteredEvents
-      .filter((ev) => isUpcoming(ev.date))
       .filter((ev) => !isCreatedByMe(ev));
   }, [locationFilteredEvents, myUserId]);
   const featuredEvents = useMemo(() => selectFeaturedEvents(upcomingEvents, {
@@ -202,11 +184,6 @@ export default function HomeScreen() {
     navigation.navigate('CategoryEvents', { category: category.slug, categoryName: category.name });
   };
 
-  const handleRadiusChange = (newRadius) => {
-    setSearchRadius(newRadius);
-    setShowRadiusOptions(false);
-  };
-
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
@@ -225,69 +202,11 @@ export default function HomeScreen() {
     />
   );
 
-  if (locLoading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#1976d2" />
-        <Text style={{ marginTop: 12, color: '#1976d2', fontWeight: '600' }}>
-          Detectando ubicación...
-        </Text>
-      </View>
-    );
-  }
-
   return (
     <View style={styles.container}>
-      {/* Location Info & Radius Selector */}
-      {coords && (
-        <View style={{ backgroundColor: '#f0f0f0', padding: 12, borderRadius: 8, marginBottom: 16 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>
-                📍 {city || 'Tu ubicación'}
-              </Text>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#1976d2' }}>
-                Radio de búsqueda: {searchRadius} km
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => setShowRadiusOptions(!showRadiusOptions)}
-              style={{ padding: 8, marginLeft: 8 }}
-            >
-              <Ionicons name="ellipsis-vertical" size={20} color="#1976d2" />
-            </TouchableOpacity>
-          </View>
-
-          {/* Radius Options */}
-          {showRadiusOptions && (
-            <View style={{ marginTop: 12, backgroundColor: '#fff', borderRadius: 8, overflow: 'hidden' }}>
-              {[5, 10, 15, 25, 50, 100].map((radius) => (
-                <TouchableOpacity
-                  key={radius}
-                  onPress={() => handleRadiusChange(radius)}
-                  style={{
-                    paddingVertical: 10,
-                    paddingHorizontal: 12,
-                    borderBottomWidth: 1,
-                    borderBottomColor: '#eee',
-                    backgroundColor: searchRadius === radius ? '#e3f2fd' : '#fff',
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
-                >
-                  <Text style={{ fontSize: 14, color: searchRadius === radius ? '#1976d2' : '#333' }}>
-                    {radius} km
-                  </Text>
-                  {searchRadius === radius && (
-                    <Ionicons name="checkmark-circle" size={18} color="#1976d2" />
-                  )}
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </View>
-      )}
+      <EventSearchControls />
+      {eventCtx.eventsLoading && <ActivityIndicator color="#1976d2" accessibilityLabel="Buscando eventos en el destino" />}
+      {!!eventCtx.eventsError && <Text style={{ color: '#b3261e', marginHorizontal: 20 }}>{eventCtx.eventsError}</Text>}
 
       <FlatList
         data={EVENT_CATEGORIES}
@@ -298,7 +217,7 @@ export default function HomeScreen() {
           <View>
             {featuredEvents.length > 0 && (
               <View style={styles.featuredSection}>
-                <Text style={styles.featuredHeading}>Destacados cerca de ti</Text>
+                <Text style={styles.featuredHeading}>{eventCtx.destination ? 'Destacados en tu destino' : 'Destacados cerca de ti'}</Text>
                 {featuredEvents.map((event) => (
                   <TouchableOpacity
                     key={event.featured_campaign.id}

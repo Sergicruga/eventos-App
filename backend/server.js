@@ -10,6 +10,10 @@ import { fileURLToPath } from "url";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import nodemailer from "nodemailer";
+import { createDestinationRouter } from './routes/destinationSearch.js';
+import { getAppReleasePolicy } from './services/appReleaseService.js';
+import eventSearch from './shared/eventSearch.cjs';
+const { validateDateRange, filterEventsByDateRange } = eventSearch;
 import { fetchMusicEventsMultipleCities } from "./services/ticketmasterService.js";
 import {
   fetchAtrapaloEventsMultipleCities,
@@ -206,29 +210,11 @@ app.use((req, _res, next) => {
 
 app.get("/app-version", (req, res) => {
   const platform = String(req.query.platform || "android").toLowerCase();
-  const packageName = process.env.ANDROID_PACKAGE || "com.sergicruga.eventoapp";
-  const defaultStoreUrl = `https://play.google.com/store/apps/details?id=${packageName}`;
-
-  const latestVersionCode = Number(
-    process.env.ANDROID_LATEST_VERSION_CODE ||
-      process.env.LATEST_VERSION_CODE ||
-      206
-  );
-  const minVersionCode = Number(
-    process.env.ANDROID_MIN_VERSION_CODE ||
-      process.env.MIN_VERSION_CODE ||
-      0
-  );
-
-  return res.json({
-    platform,
-    latestVersion: process.env.ANDROID_LATEST_VERSION || process.env.LATEST_VERSION || "1.0.8",
-    latestVersionCode,
-    minVersionCode,
-    required: false,
-    storeUrl: process.env.ANDROID_STORE_URL || process.env.STORE_URL || defaultStoreUrl,
-  });
+  res.set('Cache-Control', 'no-store');
+  return res.json(getAppReleasePolicy(process.env, platform));
 });
+
+app.use('/locations', createDestinationRouter());
 
 // Servir archivos estáticos (perfil + eventos)
 app.use("/uploads", express.static(uploadsBaseDir));
@@ -921,6 +907,8 @@ const isNearRiojaAgenda = ({ normalizedUserCity, userCoords, radiusKm }) => {
 // GET /events  (con / sin userId → favoritos/asistentes + Ticketmaster)
 app.get("/events", async (req, res) => {
   try {
+    const dateRange = { startDate: String(req.query.startDate || ''), endDate: String(req.query.endDate || '') };
+    if (!validateDateRange(dateRange.startDate, dateRange.endDate)) return res.status(400).json({ error: 'Rango de fechas no válido.' });
     const userId = req.query.userId ? Number(req.query.userId) : null;
     const userCity = req.query.city ? String(req.query.city).trim() : null;
     const userLatitude = toNumberOrNull(req.query.latitude ?? req.query.lat);
@@ -1123,7 +1111,7 @@ app.get("/events", async (req, res) => {
       riojaTeatrosResult,
       awinEntradasResult,
     ] = await Promise.allSettled([
-      fetchMusicEventsMultipleCities(citiesToFetch),
+      fetchMusicEventsMultipleCities(citiesToFetch, undefined, dateRange),
       fetchAtrapaloEventsMultipleCities(citiesToFetch),
       shouldFetchMadridOpenData ? fetchMadridOpenDataEvents() : Promise.resolve([]),
       shouldFetchBarcelonaDiba ? fetchBarcelonaDibaEvents() : Promise.resolve([]),
@@ -1139,7 +1127,7 @@ app.get("/events", async (req, res) => {
       shouldFetchCastillaManchaAgenda ? fetchCastillaManchaAgendaEvents() : Promise.resolve([]),
       shouldFetchPamplonaAgenda ? fetchPamplonaAgendaEvents() : Promise.resolve([]),
       shouldFetchRiojaTeatros ? fetchRiojaTeatrosEvents() : Promise.resolve([]),
-      fetchAwinEntradasEvents({ citiesToFetch, userCoords, radiusKm }),
+      fetchAwinEntradasEvents({ citiesToFetch, userCoords, radiusKm, ...dateRange }),
     ]);
 
     if (ticketmasterResult.status === "fulfilled") {
@@ -1350,7 +1338,7 @@ app.get("/events", async (req, res) => {
         }))
       );
     }
-    return res.json(allEvents);
+    return res.json(filterEventsByDateRange(allEvents, dateRange));
   } catch (e) {
     console.error("PG ERROR:", e);
     res.status(500).json({ error: "Error listando eventos" });
