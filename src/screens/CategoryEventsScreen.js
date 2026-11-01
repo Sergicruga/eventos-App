@@ -48,7 +48,7 @@ function EventCard({ item, isFavorite, onToggleFavorite, onPress, getEventImageS
           source={
             effectiveImage
               ? getEventImageSource(effectiveImage)
-              : require('../../assets/iconoApp.png')
+              : require('../../assets/goplan-neon-icon.png')
           }
           style={styles.cardImage}
           contentFit="cover"
@@ -58,7 +58,7 @@ function EventCard({ item, isFavorite, onToggleFavorite, onPress, getEventImageS
         />
         {thumbFallback && (
           <ExpoImage
-            source={require('../../assets/iconoApp.png')}
+            source={require('../../assets/goplan-neon-icon.png')}
             style={[styles.cardImage, { position: 'absolute', top: 0, left: 0 }]}
             contentFit="cover"
             transition={200}

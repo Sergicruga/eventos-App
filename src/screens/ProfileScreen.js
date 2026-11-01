@@ -119,7 +119,7 @@ function EventThumbImage({ eventId, serverImage, style }) {
   if (stage === 2) {
     return (
       <Image
-        source={require("../../assets/iconoApp.png")}
+        source={require("../../assets/goplan-neon-icon.png")}
         style={style}
         resizeMode="cover"
       />

@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventContext } from '../EventContext';
 import { API_URL } from '../config';
@@ -14,6 +15,7 @@ export default function EventSearchControls() {
   const context = useContext(EventContext);
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [destination, setDestination] = useState(null);
@@ -69,7 +71,7 @@ export default function EventSearchControls() {
   const apply = () => {
     if (!destination && (query.trim() || !validCoordinates(context.coords))) { setError('Busca y selecciona un destino de la lista.'); return; }
     if (!validateDateRange(startDate, endDate)) { setError('Selecciona la fecha de llegada y de salida.'); return; }
-    try { context.setSearchPreferences({ destination, startDate, endDate }); close(); }
+    try { context.setSearchPreferences({ destination, startDate, endDate }); close(); setExpanded(false); }
     catch (e) { setError(e.message); }
   };
   const onDateChange = (event, date) => {
@@ -90,8 +92,22 @@ export default function EventSearchControls() {
   const pickerValue = toDate(pickerKey < minimumKey ? minimumKey : pickerKey);
   return (
     <View style={s.summary}>
+      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded }}
+        accessibilityLabel={`Filtros de búsqueda. ${context.destination?.label || context.city || 'Cerca de mí'}. Radio ${context.searchRadius} kilómetros. ${context.startDate ? `${formatDateDMY(context.startDate)} a ${formatDateDMY(context.endDate)}` : 'Próximos eventos'}`}
+        accessibilityHint={expanded ? 'Toca para ocultar las opciones' : 'Toca para cambiar ubicación, fechas o radio'}
+        style={s.summaryToggle} onPress={() => setExpanded((value) => !value)}>
+        <Ionicons name="location-outline" size={22} color="#1976d2" />
+        <View style={s.summaryText}>
+          <Text style={s.summaryPlace} numberOfLines={1}>{context.destination?.label || context.city || (context.locLoading ? 'Detectando ubicación…' : 'Elegir ubicación')}</Text>
+          <Text style={s.summaryDetail} numberOfLines={1}>
+            {context.searchRadius} km · {context.startDate ? `${formatDateDMY(context.startDate)} – ${formatDateDMY(context.endDate)}` : 'Próximos eventos'}
+          </Text>
+        </View>
+        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color="#1976d2" />
+      </TouchableOpacity>
+      {expanded && <View style={s.options}>
       <View style={s.row}>
-        <TouchableOpacity accessibilityRole="button" style={[s.mode, !context.destination && s.selected]} onPress={context.useCurrentLocation}>
+        <TouchableOpacity accessibilityRole="button" style={[s.mode, !context.destination && s.selected]} onPress={() => { context.useCurrentLocation(); setExpanded(false); }}>
           <Text style={s.modeText}>⌖ Cerca de mí</Text>
         </TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" style={[s.mode, context.destination && s.selected]} onPress={open}>
@@ -99,16 +115,17 @@ export default function EventSearchControls() {
         </TouchableOpacity>
       </View>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cambiar destino y fechas" onPress={open}>
-        <Text style={s.place}>{context.destination?.label || context.city || (context.locLoading ? 'Detectando ubicación…' : 'Elige un destino o activa tu ubicación')}</Text>
-        <Text style={s.help}>{context.startDate ? `${formatDateDMY(context.startDate)} – ${formatDateDMY(context.endDate)}` : 'Próximos eventos · Elegir fechas'}</Text>
+        <Text style={s.link}>{context.startDate ? `${formatDateDMY(context.startDate)} – ${formatDateDMY(context.endDate)} · Cambiar fechas` : 'Elegir fechas del viaje'}</Text>
       </TouchableOpacity>
+      <Text style={s.help}>Radio de búsqueda</Text>
       <View style={s.row}>
         {[5, 10, 15, 25, 50, 100].map((radius) => (
-          <TouchableOpacity key={radius} accessibilityRole="button" accessibilityLabel={`Radio de ${radius} kilómetros`} style={[s.radius, context.searchRadius === radius && s.selected]} onPress={() => context.setSearchRadius(radius)}>
+          <TouchableOpacity key={radius} accessibilityRole="button" accessibilityLabel={`Radio de ${radius} kilómetros`} style={[s.radius, context.searchRadius === radius && s.selected]} onPress={() => { context.setSearchRadius(radius); setExpanded(false); }}>
             <Text style={s.modeText}>{radius} km</Text>
           </TouchableOpacity>
         ))}
       </View>
+      </View>}
       <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
         <View style={[s.backdrop, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}>
           <View style={s.sheet}>
@@ -148,7 +165,12 @@ export default function EventSearchControls() {
 }
 
 const s = StyleSheet.create({
-  summary: { marginHorizontal: 12, marginBottom: 16, padding: 12, borderRadius: 16, backgroundColor: '#fff' },
+  summary: { marginHorizontal: 12, marginBottom: 10, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e9f3', overflow: 'hidden' },
+  summaryToggle: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, minHeight: 60 },
+  summaryText: { flex: 1, minWidth: 0 },
+  summaryPlace: { color: '#234567', fontSize: 15, fontWeight: '600' },
+  summaryDetail: { color: '#58687c', fontSize: 12, marginTop: 3 },
+  options: { paddingHorizontal: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: '#e2e9f3' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 },
   mode: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, backgroundColor: '#f0f3fa' },
   selected: { backgroundColor: '#dceaff', borderColor: '#1976d2', borderWidth: 1 },

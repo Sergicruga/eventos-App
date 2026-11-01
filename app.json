@@ -6,13 +6,13 @@
     "version": "1.0.8",
     "scheme": "goplan",
     "orientation": "default",
-    "icon": "./assets/goplan-logo.png",
+    "icon": "./assets/goplan-neon-icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/goplan-logo.png",
+      "image": "./assets/goplan-neon-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#000000"
     },
     "ios": {
       "supportsTablet": true,
@@ -25,8 +25,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/goplan-logo.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/goplan-neon-adaptive.png",
+        "backgroundColor": "#000000"
       },
       "edgeToEdgeEnabled": true,
       "config": {
@@ -38,7 +38,7 @@
       "versionCode": 206
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/goplan-neon-favicon.png"
     },
     "extra": {
       "eas": {

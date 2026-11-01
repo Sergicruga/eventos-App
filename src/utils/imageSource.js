@@ -40,14 +40,14 @@ function toImageSource(img, opts = {}) {
 
 function getEventImageSource(imagePath) {
   if (!imagePath || (typeof imagePath === 'string' && imagePath.trim() === '')) {
-    return require('../../assets/iconoApp.png');
+    return require('../../assets/goplan-neon-icon.png');
   }
   if (isObjectWithUri(imagePath)) return imagePath;
   if (typeof imagePath === 'string' && looksLikeUrl(imagePath)) {
     return { uri: imagePath };
   }
   const uri = resolveImageUrl(imagePath);
-  return uri ? { uri } : require('../../assets/iconoApp.png');
+  return uri ? { uri } : require('../../assets/goplan-neon-icon.png');
 }
 
 module.exports = {

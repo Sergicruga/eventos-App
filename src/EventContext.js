@@ -914,11 +914,11 @@ export function EventProvider({ children }) {
       img === 'iconoApp.png' ||
       (typeof img === 'string' && (img.startsWith('https://placehold.co/') || img.startsWith('https://via.placeholder.com/')))
     ) {
-      return require('../assets/iconoApp.png');
+      return require('../assets/goplan-neon-icon.png');
     }
 
     const resolved = resolveImageUrl(img);
-    return resolved ? { uri: resolved } : require('../assets/iconoApp.png');
+    return resolved ? { uri: resolved } : require('../assets/goplan-neon-icon.png');
   };
 
   const getEffectiveEventImage = (eventId, serverImage) => {

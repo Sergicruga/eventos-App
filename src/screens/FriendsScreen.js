@@ -86,7 +86,7 @@ export default function FriendsScreen() {
       <Image
         source={
           thumbFallback || !imageUrl
-            ? require("../../assets/iconoApp.png")
+            ? require("../../assets/goplan-neon-icon.png")
             : { uri: imageUrl }
         }
         style={styles.eventImage}

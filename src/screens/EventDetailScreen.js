@@ -717,7 +717,7 @@ export default function EventDetailScreen({ route, navigation }) {
             <View style={styles.headerImageClip}>
               {imgFallbackLocal ? (
                 <Image
-                  source={require('../../assets/iconoApp.png')}
+                  source={require('../../assets/goplan-neon-icon.png')}
                   style={styles.headerImage}
                   resizeMode="cover"
                 />
