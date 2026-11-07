@@ -46,6 +46,24 @@ test('Gencat taxonomy paths take precedence over title subjects and audience', (
   });
   assert.equal(event.category_slug, 'musica');
   assert.equal(event.subcategory_slug, 'conciertos');
+  assert.equal(event.family_friendly, true);
+});
+
+test('Awin and Ticketmaster retain family audience without changing their categories', () => {
+  const awin = mapAwinRowToEvent({
+    aw_product_id: 'family-test', product_name: 'Pintamúsica',
+    'Tickets:genre': 'Teatro infantil', 'Tickets:event_date': '2099-11-01',
+  });
+  assert.equal(awin.category_slug, 'arte');
+  assert.equal(awin.family_friendly, true);
+
+  const [tm] = formatTicketmasterEvents([{
+    id: 'family-test', name: 'Un concert al parc',
+    classifications: [{ primary: true, family: true, segment: { name: 'Music' } }],
+    dates: { start: { localDate: '2099-11-01' } },
+  }]);
+  assert.equal(tm.category_slug, 'musica');
+  assert.equal(tm.family_friendly, true);
 });
 
 test('Diba reads nested metadata without using the venue as the event type', () => {

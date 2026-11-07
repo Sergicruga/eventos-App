@@ -3,6 +3,7 @@ import zlib from "zlib";
 import { categoryFromText } from "./categoryUtils.js";
 import { applyFeaturedCampaign } from "./featuredCampaigns.js";
 import eventSearch from '../shared/eventSearch.cjs';
+import familyPlans from '../shared/familyPlans.cjs';
 const { filterEventsByDateRange } = eventSearch;
 
 const CACHE_TTL_MS = Number(process.env.AWIN_ENTRADAS_CACHE_TTL_MS || 6 * 60 * 60 * 1000);
@@ -174,6 +175,7 @@ const mapAwinRowToEvent = (row) => {
     image: row.merchant_image_url || row.aw_image_url || null,
     type: "api",
     source: "entradas_awin",
+    family_friendly: familyPlans.hasFamilyAudience([genre, row.merchant_category, row.category_name]),
     externalId: String(awProductId),
     external_id: String(awProductId),
     url: row.aw_deep_link || row.merchant_deep_link || null,

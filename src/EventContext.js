@@ -19,6 +19,7 @@ import { pickAndPersistImage } from './utils/pickAndPersistImage';
 import { filterEventsByRadius } from './utils/locationUtils';
 import { resolveImageUrl } from './utils/imageSource';
 import { localToday, validateDateRange, filterEventsByDateRange, validCoordinates, getSearchLocation } from '../backend/shared/eventSearch.cjs';
+import { isFamilyPlan } from '../backend/shared/familyPlans.cjs';
 
 // Proveer un valor por defecto mínimo para evitar errores si se consume fuera del Provider
 export const EventContext = createContext({ events: [] });
@@ -87,7 +88,10 @@ const dedupeApiEvents = (arr = []) => {
       const promoted = candidates.filter((ev) => ev.featured_campaign && hasBuyUrl(ev));
       // Keep sessions until location/date filtering; Home groups them into one card.
       if (promoted.length) result.push(...promoted);
-      else result.push(candidates.find(hasBuyUrl) || candidates[0]);
+      else {
+        const selected = candidates.find(hasBuyUrl) || candidates[0];
+        result.push(candidates.some(isFamilyPlan) ? { ...selected, family_friendly: true } : selected);
+      }
     }
   });
   
@@ -691,6 +695,7 @@ export function EventProvider({ children }) {
             location: ev.location ?? '',
             type: ev.type || 'local',
             source: ev.source || null,
+            family_friendly: isFamilyPlan(ev),
             featured_campaign: ev.featured_campaign || null,
             externalId: ev.externalId || ev.external_id || null,
             url: ev.url || null,

@@ -21,6 +21,7 @@ import { formatDateDMY } from '../utils/dateHelpers';
 import EventSearchControls from '../components/EventSearchControls';
 import { selectFeaturedEvents } from '../utils/featuredEvents';
 import { getEventImageSource } from '../utils/imageSource';
+import { FAMILY_SECTION_NAME, MIN_FAMILY_PLANS, countFamilyPlans } from '../../backend/shared/familyPlans.cjs';
 
 // ✅ AdMob Banner
 import { BannerAd, BannerAdSize, TestIds, MobileAds } from 'react-native-google-mobile-ads';
@@ -118,6 +119,10 @@ export default function HomeScreen() {
     return locationFilteredEvents
       .filter((ev) => !isCreatedByMe(ev));
   }, [locationFilteredEvents, myUserId]);
+  const familyCount = useMemo(
+    () => countFamilyPlans(upcomingEvents),
+    [upcomingEvents]
+  );
   const featuredEvents = useMemo(() => selectFeaturedEvents(upcomingEvents, {
     now: campaignNow,
     hasLocation: Boolean(coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)),
@@ -237,6 +242,23 @@ export default function HomeScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
+            )}
+            {familyCount >= MIN_FAMILY_PLANS && (
+              <TouchableOpacity
+                style={styles.familyCard}
+                accessibilityRole="button"
+                accessibilityLabel={`${FAMILY_SECTION_NAME}, ${familyCount} planes. Ver planes`}
+                onPress={() => navigation.navigate('CategoryEvents', { collection: 'family' })}
+              >
+                <View style={styles.familyIcon}>
+                  <Ionicons name="people-outline" size={24} color="#275b4a" />
+                </View>
+                <View style={styles.familyBody}>
+                  <Text style={styles.familyTitle}>{FAMILY_SECTION_NAME}</Text>
+                  <Text style={styles.familySubtitle}>{familyCount} planes para disfrutar juntos</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color="#275b4a" />
+              </TouchableOpacity>
             )}
             <Text style={styles.header}>Explora categorías</Text>
             <Text style={styles.subtitle}>Encuentra eventos que te interesen</Text>

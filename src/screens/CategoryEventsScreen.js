@@ -23,6 +23,7 @@ import {
 } from '../constants/categories';
 import { formatDateDMY } from '../utils/dateHelpers';
 import { countDistinctDiscoveryEvents } from '../../backend/shared/eventSearch.cjs';
+import { FAMILY_SECTION_NAME, isFamilyPlan } from '../../backend/shared/familyPlans.cjs';
 
 function getDistanceKm(lat1, lon1, lat2, lon2) {
   if (lat1 == null || lat2 == null) return null;
@@ -95,10 +96,12 @@ function EventCard({ item, isFavorite, onToggleFavorite, onPress, getEventImageS
 }
 
 export default function CategoryEventsScreen({ route }) {
-  const { category, categorySlug } = route.params;
+  const { category, categorySlug, collection } = route.params ?? {};
+  const isFamilyCollection = collection === 'family';
   // Support both old format (category name) and new format (slug)
   const activeSlug = categorySlug || findCategoryBySlug(category)?.slug || 'otro';
   const activeCategory = findCategoryBySlug(activeSlug);
+  const screenTitle = isFamilyCollection ? FAMILY_SECTION_NAME : activeCategory?.name || 'Eventos';
   const eventCtx = useContext(EventContext) || {};
   const locationFilteredEvents = eventCtx.locationFilteredEvents ?? eventCtx.events ?? [];
   const {
@@ -123,10 +126,13 @@ export default function CategoryEventsScreen({ route }) {
   const categoryEvents = useMemo(() => {
     return locationFilteredEvents
       .filter(ev => !isCreatedByMe(ev))
-      .filter(ev => eventMatchesCategory(ev, activeSlug));
-  }, [locationFilteredEvents, activeSlug, myUserId, favorites]);
+      .filter(ev => isFamilyCollection ? isFamilyPlan(ev) : eventMatchesCategory(ev, activeSlug));
+  }, [locationFilteredEvents, activeSlug, isFamilyCollection, myUserId]);
 
-  const subcategories = useMemo(() => getSubcategoriesForCategory(activeSlug), [activeSlug]);
+  const subcategories = useMemo(
+    () => isFamilyCollection ? [] : getSubcategoriesForCategory(activeSlug),
+    [activeSlug, isFamilyCollection]
+  );
 
   const subcategoryCounts = useMemo(() => {
     const counts = { todos: countDistinctDiscoveryEvents(categoryEvents) };
@@ -141,13 +147,13 @@ export default function CategoryEventsScreen({ route }) {
   // Filter by search
   const filteredEvents = useMemo(() => {
     return categoryEvents
-      .filter(e => eventMatchesSubcategory(e, activeSubcategory, activeSlug))
+      .filter(e => isFamilyCollection || eventMatchesSubcategory(e, activeSubcategory, activeSlug))
       .filter(e =>
         (e.title || '').toLowerCase().includes(search.toLowerCase()) ||
         (e.location || '').toLowerCase().includes(search.toLowerCase()) ||
         (e.subcategory_name || '').toLowerCase().includes(search.toLowerCase())
       );
-  }, [categoryEvents, search, activeSubcategory, activeSlug]);
+  }, [categoryEvents, search, activeSubcategory, activeSlug, isFamilyCollection]);
 
   // Remove duplicates; for API / Ticketmaster events we collapse
   // variants (VIP, GA, etc.) by normalizing their title so only the first
@@ -208,7 +214,7 @@ export default function CategoryEventsScreen({ route }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.header}>{activeCategory?.name || 'Eventos'}</Text>
+      <Text style={styles.header}>{screenTitle}</Text>
       <Text style={{ color: '#58687c', marginHorizontal: 20, marginBottom: 12 }}>
         {eventCtx.destination?.label || eventCtx.city || 'Tu ubicación'} · {eventCtx.searchRadius || 25} km
         {eventCtx.startDate ? ` · ${formatDateDMY(eventCtx.startDate)} – ${formatDateDMY(eventCtx.endDate)}` : ''}
@@ -281,7 +287,9 @@ export default function CategoryEventsScreen({ route }) {
           <View style={styles.centered}>
             <Ionicons name="sad-outline" size={48} color="#1976d2" />
             <Text style={{ color: '#1976d2', marginTop: 8 }}>
-              No hay eventos en {activeCategory?.name || 'esta categoría'} para la ubicación y fechas seleccionadas.
+              {isFamilyCollection
+                ? 'No hay planes en familia para la ubicación y fechas seleccionadas.'
+                : `No hay eventos en ${activeCategory?.name || 'esta categoría'} para la ubicación y fechas seleccionadas.`}
             </Text>
           </View>
         }

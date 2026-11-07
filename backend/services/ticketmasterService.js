@@ -163,6 +163,7 @@ function formatTicketmasterEvents(events) {
         : [],
       type: "api",
       source: "ticketmaster",
+      family_friendly: (classifications.find((item) => item?.primary) || classifications[0])?.family === true,
       externalId: event.id,
       tm_id: event.id,
       url: eventUrl,

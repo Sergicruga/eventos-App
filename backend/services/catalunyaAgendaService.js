@@ -1,4 +1,5 @@
 import { categoryFromText } from "./categoryUtils.js";
+import familyPlans from "../shared/familyPlans.cjs";
 
 const CATALUNYA_AGENDA_URL =
   "https://analisi.transparenciacatalunya.cat/resource/rhpv-yr4f.json";
@@ -131,6 +132,7 @@ const formatCatalunyaAgendaEvent = (item) => {
     images: image ? [{ url: image }] : [],
     type: "api",
     source: "catalunya_agenda",
+    family_friendly: familyPlans.hasFamilyAudience([item.tags_categor_es, item.tags_mbits]),
     url,
     purchaseUrl: url,
     category_slug: category.slug,
