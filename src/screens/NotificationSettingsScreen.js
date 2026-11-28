@@ -21,6 +21,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   registerPushTokenForUser,
   sendTestNotification,
+  sendRemoteTestNotification,
   requestNotificationPermission,
 } from "../utils/notifications";
 import * as Notifications from "expo-notifications";
@@ -104,10 +105,11 @@ export default function NotificationSettingsScreen() {
         }
       }
 
-      await sendTestNotification();
-      Alert.alert("Listo", "Se ha enviado una notificación de prueba.");
+      if (!user?.id) throw new Error('Inicia sesión para hacer la prueba.');
+      await sendRemoteTestNotification(user.id);
+      Alert.alert('Prueba solicitada', 'Expo ha aceptado el envío. Comprueba si aparece en el móvil; esto no confirma todavía la entrega. Si no llega, los recibos del servidor indicarán el error.');
     } catch (error) {
-      Alert.alert("Error", "No se pudo enviar la notificación de prueba.");
+      Alert.alert('No se pudo enviar la prueba remota', error.message || 'Inténtalo de nuevo.');
     }
   };
 
@@ -141,6 +143,7 @@ export default function NotificationSettingsScreen() {
             <Switch
               value={enabled}
               onValueChange={async (value) => {
+                try {
                 if (value) {
                   const token = user?.id
                     ? await registerPushTokenForUser(user.id)
@@ -171,6 +174,9 @@ export default function NotificationSettingsScreen() {
                 }
 
                 setEnabled(value);
+                } catch (error) {
+                  Alert.alert('No se pudo activar', error.message || 'Inténtalo de nuevo.');
+                }
               }}
               trackColor={{ false: "#d1d5db", true: "#93c5fd" }}
               thumbColor={enabled ? "#ffffff" : "#f3f4f6"}
@@ -224,7 +230,13 @@ export default function NotificationSettingsScreen() {
 
           <TouchableOpacity style={styles.secondaryBtn} onPress={handleTestNotification} activeOpacity={0.9}>
             <Ionicons name="notifications-circle-outline" size={18} color="#4f46e5" />
-            <Text style={styles.secondaryBtnText}>Probar notificación</Text>
+            <Text style={styles.secondaryBtnText}>Probar push desde el servidor</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.secondaryBtn} onPress={async () => {
+            try { await sendTestNotification(); }
+            catch { Alert.alert('Error', 'No se pudo programar el aviso local.'); }
+          }}>
+            <Text style={styles.secondaryBtnText}>Probar aviso local (no prueba las push)</Text>
           </TouchableOpacity>
         </View>
 

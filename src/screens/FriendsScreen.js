@@ -15,7 +15,8 @@ import {
 } from "react-native";
 import { AuthContext } from "../context/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native"; // <-- Only this is needed
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { FriendRequestsContext } from '../context/FriendRequestsContext';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EventContext } from "../EventContext";
 import { API_URL } from "../config";
@@ -106,10 +107,12 @@ export default function FriendsScreen() {
   const [eventsLoading, setEventsLoading] = useState(false);
   const [friendActionVisible, setFriendActionVisible] = useState(false);
   const [currentActionFriend, setCurrentActionFriend] = useState(null);
-  const [friendRequests, setFriendRequests] = useState([]);
-  const [loadingRequests, setLoadingRequests] = useState(false);
+  const { requests: friendRequests, loading: loadingRequests, error: requestsError,
+    refresh: fetchFriendRequests } = useContext(FriendRequestsContext);
   const [refreshing, setRefreshing] = useState(false);
   const [activeSection, setActiveSection] = useState("friends");
+
+  useFocusEffect(useCallback(() => { fetchFriendRequests(); }, [fetchFriendRequests]));
 
   // Fetch friends and requests on mount / when user available
   useEffect(() => {
@@ -158,20 +161,6 @@ export default function FriendsScreen() {
     setLoading(false);
   };
 
-  // Fetch friend requests
-  const fetchFriendRequests = async () => {
-    if (!user?.id) return;
-    setLoadingRequests(true);
-    try {
-      const res = await fetch(`${API_URL}/users/${user.id}/friend-requests`);
-      const data = await res.json();
-      setFriendRequests(data);
-    } catch {
-      setFriendRequests([]);
-    }
-    setLoadingRequests(false);
-  };
-
   // Send friend request
   const sendFriendRequest = async (friendId) => {
     try {
@@ -205,18 +194,20 @@ export default function FriendsScreen() {
   // Accept friend request
   const acceptRequest = async (requestId) => {
     try {
-      await fetch(`${API_URL}/friend-requests/${requestId}/accept`, { method: "POST" });
-      fetchFriendRequests();
+      const res = await fetch(`${API_URL}/friend-requests/${requestId}/accept`, { method: "POST" });
+      if (!res.ok) throw new Error();
+      await fetchFriendRequests(true);
       fetchFriends();
-    } catch { /* ignore */ }
+    } catch { alert('No se pudo aceptar la solicitud. Inténtalo de nuevo.'); }
   };
 
   // Reject friend request
   const rejectRequest = async (requestId) => {
     try {
-      await fetch(`${API_URL}/friend-requests/${requestId}`, { method: "DELETE" });
-      fetchFriendRequests();
-    } catch { /* ignore */ }
+      const res = await fetch(`${API_URL}/friend-requests/${requestId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      await fetchFriendRequests(true);
+    } catch { alert('No se pudo rechazar la solicitud. Inténtalo de nuevo.'); }
   };
 
   // Remove friend
@@ -357,6 +348,7 @@ export default function FriendsScreen() {
         {renderSocialTab("friends", "people", "Amigos", friends.length)}
         {renderSocialTab("requests", "person-add", "Solicitudes", friendRequests.length)}
       </View>
+      {!!requestsError && <Text accessibilityRole="alert" style={{ color: '#b3261e', marginHorizontal: 16 }}>{requestsError}</Text>}
 
       {activeSection === "friends" ? (
         <>

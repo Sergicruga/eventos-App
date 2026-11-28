@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "898810319484",
+    "project_id": "evento-app-49703",
+    "storage_bucket": "evento-app-49703.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:898810319484:android:3eaf366905bac7278b2ff9",
+        "android_client_info": {
+          "package_name": "com.sergicruga.eventoapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3-uPHjFXUyrW6Xqm8JAWplFckWcCPdK0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

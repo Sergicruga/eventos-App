@@ -12,6 +12,7 @@ import jwt from "jsonwebtoken";
 import nodemailer from "nodemailer";
 import { createDestinationRouter } from './routes/destinationSearch.js';
 import { getAppReleasePolicy } from './services/appReleaseService.js';
+import { createExpoPushService, isExpoPushToken } from './services/expoPushService.js';
 import eventSearch from './shared/eventSearch.cjs';
 const { validateDateRange, filterEventsByDateRange } = eventSearch;
 import { fetchMusicEventsMultipleCities } from "./services/ticketmasterService.js";
@@ -1689,7 +1690,7 @@ app.post("/users/:userId/push-token", async (req, res) => {
     const { expoPushToken } = req.body || {};
 
     if (!isExpoPushToken(expoPushToken)) {
-      console.warn("[push-token] token inválido", { userId, expoPushToken });
+      console.warn("[push-token] token inválido", { userId });
       return res.status(400).json({ error: "expoPushToken inválido" });
     }
 
@@ -1704,7 +1705,7 @@ app.post("/users/:userId/push-token", async (req, res) => {
     if (!rows.length) return res.status(404).json({ error: "Usuario no encontrado" });
     console.log("[push-token] guardado", {
       userId,
-      tokenPrefix: expoPushToken.slice(0, 24),
+      registered: true,
     });
     return res.json({ success: true });
   } catch (e) {
@@ -1727,7 +1728,6 @@ app.get("/users/:userId/push-token/status", async (req, res) => {
     const token = rows[0].expo_push_token;
     return res.json({
       hasToken: isExpoPushToken(token),
-      tokenPrefix: token ? String(token).slice(0, 24) : null,
     });
   } catch (e) {
     console.error("GET /users/:userId/push-token/status ERROR:", e);
@@ -1736,9 +1736,10 @@ app.get("/users/:userId/push-token/status", async (req, res) => {
 });
 
 // Diagnóstico: enviar una push de prueba al usuario indicado
-app.post("/users/:userId/push-token/test", async (req, res) => {
+app.post("/users/:userId/push-token/test", authMiddleware, async (req, res) => {
   try {
     const { userId } = req.params;
+    if (String(req.user.id) !== String(userId)) return res.status(403).json({ error: 'No autorizado' });
     const { rows } = await pool.query(
       `SELECT expo_push_token FROM users WHERE id = $1`,
       [userId]
@@ -1755,7 +1756,7 @@ app.post("/users/:userId/push-token/test", async (req, res) => {
       });
     }
 
-    const sent = await sendExpoPushNotification({
+    const result = await expoPush.send({
       to: token,
       title: "Prueba de notificación",
       body: "Si ves esto, las push de GoPlan funcionan en este dispositivo.",
@@ -1763,8 +1764,10 @@ app.post("/users/:userId/push-token/test", async (req, res) => {
     });
 
     return res.json({
-      success: sent,
-      pushStatus: sent ? "sent" : "failed",
+      success: result.accepted,
+      pushStatus: result.accepted ? 'accepted' : 'failed',
+      ticketId: result.ticketId,
+      error: result.error,
     });
   } catch (e) {
     console.error("POST /users/:userId/push-token/test ERROR:", e);
@@ -1787,42 +1790,12 @@ const uploadProfile = multer({
   limits: { fileSize: 4 * 1024 * 1024 },
 });
 
-const isExpoPushToken = (token) =>
-  typeof token === "string" &&
-  (/^ExponentPushToken\[[^\]]+\]$/.test(token) || /^ExpoPushToken\[[^\]]+\]$/.test(token));
-
-async function sendExpoPushNotification({ to, title, body, data = {} }) {
-  if (!isExpoPushToken(to)) return false;
-
-  try {
-    const response = await fetch("https://exp.host/--/api/v2/push/send", {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Accept-Encoding": "gzip, deflate",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        to,
-        sound: "default",
-        title,
-        body,
-        data,
-      }),
-    });
-
-    const payload = await response.json().catch(() => null);
-    if (!response.ok) {
-      console.warn("Expo push error:", response.status, payload);
-      return false;
-    }
-    console.log("Expo push enviado:", payload);
-    return true;
-  } catch (error) {
-    console.warn("No se pudo enviar Expo push:", error.message);
-    return false;
-  }
-}
+const expoPush = createExpoPushService({ onUnregistered: async (token) => {
+  // Conditional cleanup cannot erase a newer token registered by the same user.
+  await pool.query('UPDATE users SET expo_push_token = NULL WHERE expo_push_token = $1', [token]);
+} });
+const pushReceiptTimer = setInterval(() => { void expoPush.checkReceipts(); }, 60000);
+pushReceiptTimer.unref();
 
 // Subir foto de perfil
 app.post("/users/:userId/photo", uploadProfile.single("photo"), async (req, res) => {
@@ -1978,7 +1951,7 @@ app.post("/friend-requests", async (req, res) => {
 
       const notification = rows[0];
       if (notification?.receiver_push_token) {
-        const pushSent = await sendExpoPushNotification({
+        const pushResult = await expoPush.send({
           to: notification.receiver_push_token,
           title: "Nueva solicitud de amistad",
           body: `${notification.sender_name || "Alguien"} quiere conectar contigo en GoPlan`,
@@ -1988,7 +1961,7 @@ app.post("/friend-requests", async (req, res) => {
             senderId,
           },
         });
-        pushStatus = pushSent ? "sent" : "failed";
+        pushStatus = pushResult.accepted ? "accepted" : "failed";
       } else {
         pushStatus = "receiver_without_token";
         console.warn("[friend-requests] receptor sin token push", { receiverId });

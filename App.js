@@ -8,53 +8,39 @@ import AuthProvider, { AuthContext } from './src/context/AuthContext';
 import * as Notifications from 'expo-notifications';
 import {
   registerPushTokenForUser,
-  requestNotificationPermission,
 } from './src/utils/notifications';
 import AppUpdateGate from './src/components/AppUpdateGate';
+import { AppState } from 'react-native';
+import { FriendRequestsProvider } from './src/context/FriendRequestsContext';
+import { startPushRegistration } from './src/utils/pushRegistration.cjs';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
-    shouldPlaySound: false,
+    shouldPlaySound: true,
     shouldSetBadge: false,
   }),
 });
 
 function NotificationBootstrap() {
-  const { user } = useContext(AuthContext);
+  const { user, token } = useContext(AuthContext);
 
   useEffect(() => {
-    let subscription;
-
-    const initNotifications = async () => {
-      try {
-        if (user?.id) {
-          await registerPushTokenForUser(user.id);
-        } else {
-          await requestNotificationPermission();
-        }
-      } catch (error) {
-        console.warn('Notification permission init failed:', error);
-      }
-
-      try {
-        subscription = Notifications.addNotificationReceivedListener(
-          (notification) => {
-            console.log('Notification received:', notification);
-          }
-        );
-      } catch (error) {
-        console.warn('Notification listener setup failed:', error);
-      }
-    };
-
-    initNotifications();
-
-    return () => {
-      subscription?.remove?.();
-    };
-  }, [user?.id]);
+    if (!user?.id || !token) return;
+    let active = true;
+    const registration = startPushRegistration({
+      register: () => registerPushTokenForUser(user.id, { authToken: token, isActive: () => active }),
+      onError: (error) => console.warn('[notifications] registro fallido:', error.message),
+    });
+    registration.refresh();
+    const resume = AppState.addEventListener('change', (state) => {
+      if (state === 'active') registration.refresh();
+    });
+    // Native FCM tokens can rotate; request and save the corresponding Expo token again.
+    const rotated = Notifications.addPushTokenListener(() => registration.refresh());
+    return () => { active = false; registration.stop(); resume.remove(); rotated.remove(); };
+  }, [user?.id, token]);
 
   return null;
 }
@@ -75,11 +61,13 @@ export default function App() {
       <AuthProvider>
         <NotificationBootstrap />
         <AppUpdateGate />
+        <FriendRequestsProvider>
         <EventProvider>
           <NavigationContainer linking={linking}>
             <AppNavigator />
           </NavigationContainer>
         </EventProvider>
+        </FriendRequestsProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

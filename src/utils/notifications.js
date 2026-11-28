@@ -11,6 +11,7 @@ async function ensureAndroidNotificationChannel() {
   await Notifications.setNotificationChannelAsync('default', {
     name: 'default',
     importance: Notifications.AndroidImportance.HIGH,
+    sound: 'default',
     vibrationPattern: [0, 250, 250, 250],
     lightColor: '#3B5BA9',
   });
@@ -90,7 +91,7 @@ export async function scheduleEventNotification(event) {
   });
 }
 
-export async function registerPushTokenForUser(userId) {
+export async function registerPushTokenForUser(userId, { authToken, isActive = () => true } = {}) {
   if (!userId) return null;
 
   const granted = await requestNotificationPermission();
@@ -99,29 +100,55 @@ export async function registerPushTokenForUser(userId) {
     return null;
   }
 
-  const tokenData = await Notifications.getExpoPushTokenAsync({
-    projectId: EXPO_PROJECT_ID,
-  });
+  let tokenTimeout;
+  let tokenData;
+  try {
+    tokenData = await Promise.race([
+      Notifications.getExpoPushTokenAsync({ projectId: EXPO_PROJECT_ID }),
+      new Promise((_, reject) => { tokenTimeout = setTimeout(() => reject(new Error('Expo no respondió al registrar el móvil. Se reintentará.')), 20000); }),
+    ]);
+  } finally { clearTimeout(tokenTimeout); }
   const expoPushToken = tokenData?.data;
 
   if (!expoPushToken) {
-    console.warn('[notifications] Expo no devolvió token push', { userId });
-    return null;
+    throw new Error('Expo no devolvió un token push.');
   }
 
-  const response = await fetch(`${API_URL}/users/${userId}/push-token`, {
+  if (!isActive()) return null;
+  const sessionToken = authToken || await AsyncStorage.getItem('auth:token');
+  const savedUser = JSON.parse(await AsyncStorage.getItem('auth:user') || 'null');
+  if (!isActive() || String(savedUser?.id) !== String(userId)) return null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  let response;
+  try { response = await fetch(`${API_URL}/users/${userId}/push-token`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}) },
     body: JSON.stringify({ expoPushToken }),
-  });
+    signal: controller.signal,
+  }); } finally { clearTimeout(timeout); }
 
   if (!response.ok) {
-    const text = await response.text().catch(() => '');
-    console.warn('No se pudo guardar el token push:', response.status, text);
-    return null;
+    throw new Error(`No se pudo guardar el token push (HTTP ${response.status}).`);
   }
 
   console.log('Expo push token registrado para usuario', userId);
 
   return expoPushToken;
+}
+
+export async function sendRemoteTestNotification(userId) {
+  const token = await AsyncStorage.getItem('auth:token');
+  if (!token) throw new Error('Inicia sesión para probar la notificación remota.');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(`${API_URL}/users/${userId}/push-token/test`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: controller.signal,
+    });
+    const result = await res.json();
+    if (!res.ok || !result.success) throw new Error(result.error || `No se pudo enviar la prueba (HTTP ${res.status}).`);
+    return result;
+  } finally { clearTimeout(timeout); }
 }

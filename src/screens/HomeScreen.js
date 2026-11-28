@@ -15,7 +15,6 @@ import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import styles from './HomeScreen.styles';
 import { AuthContext } from '../context/AuthContext';
-import { requestNotificationPermission } from '../utils/notifications';
 import { EVENT_CATEGORIES, eventMatchesCategory } from '../constants/categories';
 import { formatDateDMY } from '../utils/dateHelpers';
 import EventSearchControls from '../components/EventSearchControls';
@@ -86,10 +85,6 @@ export default function HomeScreen() {
     });
     return () => { clearInterval(timer); clearTimeout(boundaryTimer); subscription.remove(); };
   }, [isFocused, locationFilteredEvents, campaignNow]);
-
-  useEffect(() => {
-    requestNotificationPermission();
-  }, []);
 
   useEffect(() => {
     let mounted = true;
