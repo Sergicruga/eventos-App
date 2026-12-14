@@ -1,6 +1,14 @@
 # Avisos de actualización de GoPlan
 
-## Qué se ha corregido
+## Android con GoPlanUpdates
+
+Las nuevas compilaciones usan Google Play directamente, sin consultar Render.
+Publica un AAB con código superior. Play decide la disponibilidad para cada cuenta.
+El aviso flexible se ofrece una vez por versión cada 24 horas. Si se descarga,
+se ofrece reiniciar al terminar o al volver a la app. Probar desde Google Play
+con dos compilaciones sucesivas en pruebas internas, no en Expo Go.
+
+## Solo para clientes anteriores sin GoPlanUpdates
 
 La app compara `expo-application.nativeBuildVersion`, el código real de la
 compilación instalada, con el código anunciado por Render. No usa el 206 fijo
