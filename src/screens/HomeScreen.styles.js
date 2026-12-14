@@ -8,6 +8,19 @@ const CARD_HEIGHT = 235; // 135 image + 100 overlay
 const CATEGORY_CARD_SIZE = (SCREEN_WIDTH - 48) / 2; // 2 columns with padding
 
 export default StyleSheet.create({
+  globalSearch: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 12,
+    marginBottom: 10, paddingHorizontal: 12, backgroundColor: '#fff',
+    borderRadius: 16, borderWidth: 1, borderColor: '#d8e2f2',
+  },
+  searchResult: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10,
+    borderRadius: 16, backgroundColor: '#fff', marginBottom: 10,
+  },
+  resultImage: { width: 68, height: 68, borderRadius: 10 },
+  resultTitle: { fontSize: 16, color: '#234567', fontWeight: '700' },
+  resultMeta: { color: '#58687c', marginTop: 4 },
+  searchHint: { textAlign: 'center', margin: 20, color: '#58687c', fontSize: 16 },
   familyCard: {
     flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#e1f4ed',
     marginHorizontal: 12, marginBottom: 16, borderRadius: 16, padding: 12,

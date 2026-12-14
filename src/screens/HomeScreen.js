@@ -8,7 +8,10 @@ import {
   RefreshControl,
   Image,
   AppState,
+  TextInput,
+  Keyboard,
 } from 'react-native';
+import { searchEvents } from '../utils/homeSearch.cjs';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { EventContext } from '../EventContext';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
@@ -114,6 +117,9 @@ export default function HomeScreen() {
     return locationFilteredEvents
       .filter((ev) => !isCreatedByMe(ev));
   }, [locationFilteredEvents, myUserId]);
+  const [query, setQuery] = useState('');
+  const searching = Boolean(query.trim());
+  const results = useMemo(() => searchEvents(upcomingEvents, query), [upcomingEvents, query]);
   const familyCount = useMemo(
     () => countFamilyPlans(upcomingEvents),
     [upcomingEvents]
@@ -205,10 +211,58 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <EventSearchControls />
+      <View style={styles.globalSearch}>
+        <Ionicons name="search-outline" size={21} color="#1976d2" />
+        <TextInput
+          style={{ flex: 1, color: '#234567', fontSize: 16, minHeight: 44 }}
+          placeholder="Buscar eventos…"
+          placeholderTextColor="#58687c"
+          accessibilityLabel="Buscar eventos en todas las categorías"
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {query.length > 0 && (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Borrar búsqueda"
+            hitSlop={10} onPress={() => { setQuery(''); Keyboard.dismiss(); }}>
+            <Ionicons name="close-circle" size={23} color="#58687c" />
+          </TouchableOpacity>
+        )}
+      </View>
       {eventCtx.eventsLoading && <ActivityIndicator color="#1976d2" accessibilityLabel="Buscando eventos en el destino" />}
       {!!eventCtx.eventsError && <Text style={{ color: '#b3261e', marginHorizontal: 20 }}>{eventCtx.eventsError}</Text>}
 
+      {searching ? (
+        <FlatList
+          key="results"
+          data={results}
+          keyExtractor={(item, index) => [item.source, item.id, index].join(':')}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 100 }}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          ListEmptyComponent={!eventCtx.eventsLoading && !eventCtx.eventsError ? (
+            <Text style={styles.searchHint}>Sin resultados. Prueba otro nombre o cambia la ubicación, el radio o las fechas.</Text>
+          ) : null}
+          renderItem={({ item }) => (
+            <TouchableOpacity accessibilityRole="button" style={styles.searchResult}
+              onPress={() => { Keyboard.dismiss(); navigation.navigate('EventDetail', { event: item }); }}>
+              <Image source={getEventImageSource(item.image)} style={styles.resultImage} />
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={2} style={styles.resultTitle}>{item.title}</Text>
+                <Text numberOfLines={2} style={styles.resultMeta}>
+                  {[item.date && formatDateDMY(item.date), item.location || item.city].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#58687c" />
+            </TouchableOpacity>
+          )}
+        />
+      ) : (
       <FlatList
+        key="categories"
         data={EVENT_CATEGORIES}
         keyExtractor={(item) => item.slug}
         renderItem={renderCategoryGrid}
@@ -278,6 +332,7 @@ export default function HomeScreen() {
         }
       />
 
+      )}
       {/* ✅ BANNER FIJO ABAJO (TEST) */}
       <View style={{ alignItems: 'center' }}>
         <BannerAd
